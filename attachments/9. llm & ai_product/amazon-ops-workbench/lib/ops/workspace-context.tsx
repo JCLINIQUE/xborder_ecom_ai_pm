@@ -9,6 +9,9 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
+import { modelConnectionIssue, type ModelConfigStatus } from "./model-connection";
+import { type InteractionAction, type InteractionResult, type Proposal } from "./interactions";
+import { applyDocumentProposal } from "./workspace-documents";
 import {
   newWorkspace,
   type Workspace,
@@ -52,10 +55,30 @@ function useWorkspaceEngine() {
     [saveError, setSaveError] = useState(""),
     [busy, setBusy] = useState(false),
     [key, setKey] = useState(""),
-    [connection, setConnection] = useState<{
+    [modelConfig, setModelConfig] = useState<ModelConfigStatus | null>(null),
+    [analysisError, setAnalysisError] = useState(""),
+    [connection, setConnectionState] = useState<{
       provider: "deepseek" | "qwen";
       model: string;
+      userSelected?: boolean;
     }>({ provider: "deepseek", model: "" });
+  function setConnection(next: { provider: "deepseek" | "qwen"; model: string }) {
+    setConnectionState({ ...next, userSelected: true });
+  }
+  const refreshModelConfig = useCallback(async () => {
+    const config = await apiRequest<ModelConfigStatus>("/api/model-config");
+    setModelConfig(config);
+    setConnectionState(current => current.userSelected ? {
+      ...current, model: current.model || config.providers[current.provider].model,
+    } : {
+      provider: config.defaultProvider,
+      model: config.providers[config.defaultProvider].model,
+    });
+    return config;
+  }, []);
+  const hasServerKey = !!modelConfig?.providers[connection.provider].configured;
+  const connectionIssue = modelConnectionIssue(connection.model, key, hasServerKey);
+  useEffect(() => { void refreshModelConfig().catch(() => {}); }, [refreshModelConfig]);
   const current = useRef<Workspace | null>(null),
     revision = useRef(0),
     generation = useRef(0),
@@ -227,10 +250,8 @@ function useWorkspaceEngine() {
     return source.id;
   }
   async function analyze(kind: "analysis" | "report", focus = "") {
-    if (!key.trim())
-      throw new Error(
-        "请先在「模型连接」中填入 API Key。Key 仅在本次页面会话中使用。",
-      );
+    setAnalysisError("");
+    if (connectionIssue) { setAnalysisError(connectionIssue); throw new Error(connectionIssue); }
     await flush();
     const w = current.current;
     if (!w) throw new Error("请先导入并确认数据。");
@@ -240,11 +261,11 @@ function useWorkspaceEngine() {
         method: "POST",
         body: JSON.stringify({
           workspaceId: w.id,
-          key,
+          key: key.trim() || undefined,
           kind,
           focus,
           provider: connection.provider,
-          model: connection.model,
+          model: connection.model.trim(),
           expectedRevision: revision.current,
         }),
       });
@@ -276,12 +297,43 @@ function useWorkspaceEngine() {
         }));
       await flush();
       return result;
+    } catch (error) {
+      setAnalysisError(error instanceof Error ? error.message : "生成失败，请重试。");
+      throw error;
     } finally {
       setBusy(false);
     }
   }
   const notifyError = (e: unknown) =>
     toast.error(e instanceof Error ? e.message : "操作失败，请重试。");
+  async function interact(input: {
+    action: InteractionAction; instruction: string; draft?: string;
+    selection?: { start: number; end: number }; source?: "confirmed" | "mcp";
+  }, signal?: AbortSignal, expected?: { id: string; dataVersion: number }): Promise<InteractionResult> {
+    if (connectionIssue) throw new Error(connectionIssue);
+    await flush();
+    const w = current.current;
+    if (!w) throw new Error("请先导入并确认资料。");
+    if (expected && (w.id !== expected.id || w.dataVersion !== expected.dataVersion))
+      throw new Error("资料已切换或变更，请基于当前资料重新开始。");
+    signal?.throwIfAborted();
+    setBusy(true);
+    try {
+      const result = await apiRequest<InteractionResult>("/api/interactions", {
+        method: "POST", signal,
+        body: JSON.stringify({ ...input, workspaceId: w.id, expectedRevision: revision.current,
+          key: key.trim() || undefined, provider: connection.provider, model: connection.model }),
+      });
+      signal?.throwIfAborted();
+      if (current.current?.id !== w.id || current.current.dataVersion !== w.dataVersion)
+        throw new Error("资料已切换或变更，本次结果未应用。请基于当前资料重新生成。");
+      return result;
+    } finally { setBusy(false); }
+  }
+  async function applyInteractionProposal(proposal: Proposal) {
+    update(w => applyDocumentProposal(w, proposal));
+    await flush();
+  }
   return {
     workspace,
     recent,
@@ -293,6 +345,11 @@ function useWorkspaceEngine() {
     setKey,
     connection,
     setConnection,
+    hasServerKey,
+    modelConfig,
+    refreshModelConfig,
+    connectionIssue,
+    analysisError,
     refresh,
     create,
     open,
@@ -301,6 +358,8 @@ function useWorkspaceEngine() {
     flush,
     addSource,
     analyze,
+    interact,
+    applyInteractionProposal,
     notifyError,
   };
 }
