@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Day 22｜一次模型调用里发生了什么</title>
+<style>
+:root{--ink:#182c42;--muted:#5b6978;--blue:#194da2;--blue-soft:#e8eef9;--line:#dbe2e9;--light:#f3f6fa;--amber:#8a5a16;--amber-soft:#fbf3e6;--green:#1f6b45;--green-soft:#e7f4ec;--red:#a1332b;--red-soft:#fbeceb}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;color:var(--ink);background:#fff;font:1rem/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:880px;margin:auto;padding:36px 28px 64px}
+a{color:var(--blue);text-underline-offset:3px}
+h1,h2,h3,p{margin:0}
+.crumb{font-size:.875rem;color:var(--muted)}
+h1{font-size:1.75rem;line-height:1.4;margin:6px 0 10px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.chip{font-size:.8125rem;padding:2px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:#fff}
+.lead{color:#3b4d62;margin-top:10px}
+nav.steps{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);margin:22px -28px 0;padding:8px 28px;display:flex;gap:6px 16px;overflow-x:auto;white-space:nowrap;font-size:.875rem}
+nav.steps a{text-decoration:none;color:var(--muted)}
+nav.steps a:hover{color:var(--blue)}
+section{margin-top:34px;padding-top:6px}
+h2{font-size:1.3rem;line-height:1.5;display:flex;gap:10px;align-items:baseline}
+h2 .no{font:600 .875rem/1 ui-monospace,SFMono-Regular,monospace;color:#fff;background:var(--blue);border-radius:6px;padding:5px 7px}
+.intro{margin:10px 0 14px;color:#2d4157}
+.take{margin-top:14px;padding:11px 15px;background:var(--light);border-left:3px solid var(--blue);font-size:.9375rem}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px;background:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.label{font-size:.8125rem;color:var(--muted);margin-bottom:6px;font-weight:600}
+pre.code{margin:0;font:.84rem/1.8 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word;background:var(--light);border-radius:8px;padding:12px 14px;color:#33465c}
+.hot{font:inherit;color:var(--blue);background:var(--blue-soft);border:1px dashed #8aa6d6;border-radius:4px;padding:0 3px;cursor:pointer}
+.hot:hover,.hot.on{background:var(--blue);color:#fff;border-style:solid}
+.hot:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.explain{margin-top:12px;min-height:3.6em;padding:10px 14px;border-radius:8px;background:var(--amber-soft);color:#4a3a1c;font-size:.9375rem}
+button.btn{font:inherit;font-size:.9rem;border:1px solid var(--blue);color:var(--blue);background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+button.btn:hover{background:var(--blue-soft)}
+button.btn.primary{background:var(--blue);color:#fff}
+button.btn.primary:hover{background:#123d82}
+button.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stack{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.msg{font-size:.8125rem;padding:4px 9px;border-radius:6px;border:1px solid var(--line);background:#fff}
+.msg.sys{background:#eef1f6}.msg.usr{background:var(--blue-soft)}.msg.asst{background:var(--green-soft)}.msg.new{outline:2px solid var(--amber)}
+.bars{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+.bar{display:grid;grid-template-columns:64px 1fr 92px;gap:8px;align-items:center;font-size:.8125rem}
+.track{height:14px;background:var(--light);border-radius:4px;overflow:hidden;display:flex}
+.fill{height:100%;background:#8aa6d6}.fill.rep{background:#c9d6ec}
+.fill.hit{background:var(--green)}.fill.miss{background:#d77b5d}
+.blocks{display:flex;gap:4px;margin:10px 0;min-height:44px}
+.block{border-radius:6px;padding:4px 8px;font-size:.78rem;line-height:1.35;color:#fff;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:112px}
+@media(max-width:760px){.blocks{flex-wrap:wrap}.block{min-width:0;flex:1 1 40%!important}}
+.block small{display:block;opacity:.85}
+.b-time{background:#8a5a16}.b-rules{background:#194da2}.b-data{background:#4f7a3a}.b-q{background:#6b4fa0}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:12px 0}
+.controls label{font-size:.9rem;display:flex;gap:8px;align-items:center;cursor:pointer}
+.result{margin-top:12px;font-size:.9375rem}
+.split{height:18px;border-radius:5px;overflow:hidden;display:flex;background:var(--light);margin:6px 0}
+.legend{font-size:.8125rem;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font-size:.84rem;margin-top:12px}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:var(--light);font-weight:600}
+td.num,th.num{text-align:right;white-space:nowrap}
+.tasks{margin:14px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.tasks li{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:.9375rem}
+details summary{cursor:pointer;color:var(--blue);font-size:.875rem;margin-top:4px}
+details p{margin-top:6px;font-size:.9rem;color:#2d4157}
+ol.steps-list{margin:10px 0;padding-left:22px}
+ol.steps-list li+li{margin-top:4px}
+.trap{background:var(--red-soft);color:#5d1f1a;border-radius:8px;padding:9px 13px;font-size:.9rem;margin:10px 0}
+.score h3{font-size:1rem;margin-bottom:8px}
+.score label{display:flex;gap:8px;align-items:flex-start;font-size:.875rem;padding:4px 0;cursor:pointer}
+.score input[type=checkbox]{margin-top:5px;accent-color:var(--blue);flex:0 0 auto}
+.score .total{margin-top:8px;font-weight:600}
+input[type=number]{width:72px;font:inherit;padding:2px 6px;border:1px solid var(--line);border-radius:6px}
+textarea{width:100%;font:inherit;font-size:.9rem;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:76px;resize:vertical}
+.quiz{display:flex;flex-direction:column;gap:12px}
+.q{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.q p.ask{font-weight:600;margin-bottom:8px}
+.q .opts{display:flex;flex-direction:column;gap:6px}
+.q button.opt{text-align:left;font:inherit;font-size:.9rem;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;color:var(--ink)}
+.q button.opt:hover{border-color:var(--blue)}
+.q button.opt.right{background:var(--green-soft);border-color:var(--green)}
+.q button.opt.wrong{background:var(--red-soft);border-color:var(--red)}
+.q .why{margin-top:8px;font-size:.9rem;color:#2d4157;display:none}
+.q.done .why{display:block}
+.note{font-size:.8125rem;color:var(--muted);margin-top:8px}
+.hidden{display:none}
+footer{margin-top:40px;padding-top:14px;border-top:1px solid var(--line);font-size:.8125rem;color:var(--muted)}
+footer a{margin-right:10px}
+@media(max-width:760px){main{padding:24px 16px 48px}nav.steps{margin:18px -16px 0;padding:8px 16px}h1{font-size:1.45rem}.two,.controls{grid-template-columns:1fr}.bar{grid-template-columns:56px 1fr 80px}table{font-size:.78rem}th,td{padding:5px 4px}}
+.small{font-size:.9rem;color:#2d4157}
+.ok{color:var(--green)}
+.badge{display:inline-block;font-size:.75rem;line-height:1.6;padding:0 8px;margin-left:8px;border-radius:999px;background:var(--amber-soft);color:var(--amber);border:1px solid #e4c99a}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:10px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:.8125rem;font-weight:600;color:var(--muted)}
+.form .wide{grid-column:1/-1}
+.form input,.form select{font:inherit;font-size:.9rem;font-weight:400;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.form input:disabled,.form select:disabled{background:var(--light)}
+.mockbar{margin-top:10px;padding:8px 12px;border-radius:8px;background:var(--amber-soft);color:#4a3a1c;font-size:.875rem}
+table.diff{margin-top:4px}
+table.diff td{font-size:.84rem;overflow-wrap:anywhere;word-break:break-word}
+table.diff td:first-child{font:.8rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}
+table.diff tr.same td{color:var(--muted)}
+table.diff tr.only td{background:var(--amber-soft);color:#4a3a1c;font-weight:600}
+.tag{display:inline-block;margin-left:6px;font:600 .7rem/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#fff;background:var(--amber);border-radius:4px;padding:0 5px}
+pre.reqbox{margin-top:10px;max-height:360px;overflow:auto}
+.runbar{margin:14px 0 12px}
+.runhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.score .runhead h3{margin:0}
+.status{font-size:.875rem;color:var(--muted);min-height:1.6em}
+.status.err{color:var(--red);white-space:pre-wrap}
+.metrics{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.metrics span{font-size:.78rem;padding:1px 8px;border-radius:6px;background:var(--light);border:1px solid var(--line)}
+details.think{margin:4px 0}
+details.think pre{margin:6px 0 0;max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:.8rem;line-height:1.7;color:var(--muted);background:#fafbfc;border:1px dashed var(--line);border-radius:8px;padding:8px 10px}
+.answer{margin-top:8px;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:.875rem;line-height:1.7;background:var(--light);border-radius:8px;padding:10px 12px}
+.answer.empty{color:var(--muted)}
+.tablewrap{overflow-x:auto;margin-top:12px}
+.tablewrap table{margin-top:0;min-width:560px}
+.cmp{margin-top:12px;padding:10px 14px;border-radius:8px;background:var(--green-soft);font-size:.9375rem}
+@media(max-width:760px){.form{grid-template-columns:1fr}table.diff td:first-child{white-space:normal}}
+@media print{nav.steps{display:none}.hot{border:0;background:none;color:inherit}}
+</style>
+</head>
+<body>
+<main>
+  <p class="crumb"><a href="../../index.html#day-22">课程首页 · 第四周 Agent 机制与工程实践</a></p>
+  <h1>Day 22｜一次模型调用里发生了什么</h1>
+  <div class="meta"><span class="chip">课后自学</span><span class="chip">约 40 分钟</span><span class="chip">不用写代码</span><span class="chip">第 4 步用你自己的 API Key</span><span class="chip">案例：竞品 A 的 2,000 日元券</span></div>
+  <p class="lead">工作台每次请模型写日报，背后都是“发一个请求、收一个结果”。这一课动手看清四件事：请求里有什么、模型为什么不记得上一轮、为什么“开头不变”更便宜，以及推理值不值得开。</p>
+
+  <nav class="steps" aria-label="本课步骤">
+    <a href="#s1">1 请求长什么样</a><a href="#s2">2 模型不记得上一轮</a><a href="#s3">3 开头不变更便宜</a><a href="#s4">4 推理值不值</a><a href="#s5">5 自测</a><a href="#s6">6 交作业</a>
+  </nav>
+
+  <section id="s1">
+    <h2><span class="no">1</span>一次请求长什么样</h2>
+    <p class="intro">点下面<strong>高亮的部分</strong>，看每一块是做什么的。数字是示例。</p>
+    <div class="two">
+      <div class="card">
+        <p class="label">发出去的请求</p>
+<pre class="code">POST <button class="hot" data-k="url">api.deepseek.com/chat/completions</button>
+Authorization: Bearer <button class="hot" data-k="key">sk-••••••</button>
+{
+  "model": <button class="hot" data-k="model">"deepseek-flash"</button>,
+  "messages": [
+    { "role": <button class="hot" data-k="system">"system"</button>, "content": "你是竞品追踪工作台的解读模块……规则、格式、示例" },
+    { "role": <button class="hot" data-k="user">"user"</button>, "content": "A-1…A-2…S-1…  竞品 A 有什么变化值得优先处理？" }
+  ],
+  "max_tokens": <button class="hot" data-k="max">1200</button>,
+  "thinking": <button class="hot" data-k="thinking">{ "type": "disabled" }</button>
+}</pre>
+      </div>
+      <div class="card">
+        <p class="label">收回来的结果</p>
+<pre class="code">{
+  "choices": [{
+    "message": { "content": <button class="hot" data-k="content">"## 发现了什么 …"</button> },
+    "finish_reason": <button class="hot" data-k="finish">"stop"</button>
+  }],
+  "usage": {
+    "prompt_tokens": <button class="hot" data-k="prompt">1650</button>,
+    "prompt_cache_hit_tokens": <button class="hot" data-k="cache">0</button>,
+    "prompt_cache_miss_tokens": <button class="hot" data-k="cache">1650</button>,
+    "completion_tokens": <button class="hot" data-k="completion">410</button>
+  }
+}</pre>
+      </div>
+    </div>
+    <div class="explain" id="explain" aria-live="polite">← 先点一个高亮的部分。</div>
+    <p class="take"><strong>记住：</strong>钱和等待时间都从 <code>usage</code> 算。输入越长，第一个字出来越慢；输出越长，总时间越长。</p>
+  </section>
+
+  <section id="s2">
+    <h2><span class="no">2</span>模型不记得上一轮</h2>
+    <p class="intro">API 每次只看这一次请求。聊天产品看起来“记得”，是应用把之前的对话<strong>整包再发一遍</strong>。点“追问一次”，看看每轮实际发出去什么。</p>
+    <div class="card">
+      <div class="row"><button class="btn primary" id="ask">追问一次</button><button class="btn" id="askReset">重来</button></div>
+      <div class="stack" id="stack" aria-live="polite"></div>
+      <p id="turnText" style="font-size:.9375rem"></p>
+      <div class="bars" id="turnBars"></div>
+      <p class="legend"><i style="background:#c9d6ec"></i>重复发送的历史<i style="background:#8aa6d6"></i>这一轮新增</p>
+    </div>
+    <p class="take"><strong>记住：</strong>对话越长，每一轮都更贵、更慢。怎样控制它，是 Day 24 上下文工程要解决的问题。</p>
+  </section>
+
+  <section id="s3">
+    <h2><span class="no">3</span>开头不变，为什么更便宜：KV Cache</h2>
+    <p class="intro">模型逐字往下写时，会把已经读过的内容算成中间结果存起来复用，这叫 <strong>KV Cache</strong>。服务商更进一步：新请求的<strong>开头</strong>如果和以前的请求一模一样，就直接复用那部分计算，这部分输入更便宜、第一个字也出来得更快。关键是<strong>从第一个字起一模一样</strong>，中间只要有一处不同，从那里往后都要重新算。</p>
+    <div class="card">
+      <p class="label">这次请求的组成（从左到右就是发送顺序）</p>
+      <div class="blocks" id="blocks"></div>
+      <div class="controls">
+        <label><input type="checkbox" id="optTime">开头加上“当前时间”</label>
+        <label><input type="checkbox" id="optOrder">把规则放到数据后面</label>
+      </div>
+      <div class="row">
+        <button class="btn" id="chRules">改规则开头一个字</button>
+        <button class="btn" id="chQ">改问题末尾一个字</button>
+        <button class="btn" id="chData">换成第二天的数据</button>
+        <button class="btn primary" id="send">发送</button>
+        <button class="btn" id="cacheReset">清空记录</button>
+      </div>
+      <p class="note" id="pending">待发送的改动：无</p>
+      <div class="result" id="result" aria-live="polite"></div>
+      <table id="hist" class="hidden">
+        <thead><tr><th>第几次</th><th>这次改了什么</th><th class="num">命中</th><th class="num">未命中</th><th class="num">相对费用</th><th class="num">估算等待</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p class="note">模拟器按“命中部分的单价是未命中的 1/10”估算费用，等待时间也只是示意；真实折扣以服务商官网为准。真实缓存是“尽力而为”，偶尔不命中属于正常现象。</p>
+    </div>
+    <ul class="tasks">
+      <li>① 直接连续点两次“发送”。第二次命中多少？
+        <details><summary>看解释</summary><p>第一次没有可复用的内容，全部未命中。第二次开头完全相同，几乎全部命中，费用和等待都明显下降。</p></details></li>
+      <li>② 勾选“开头加上当前时间”，再连发两次。
+        <details><summary>看解释</summary><p>时间每次都不同，开头就不同，后面一千多个固定 tokens 全部用不上缓存。在系统提示第一行放精确时间，是做 Agent 时的常见错误。</p></details></li>
+      <li>③ 取消时间。先发送一次，再点“换成第二天的数据”后发送；然后勾选“把规则放到数据后面”，把这两步再做一遍。
+        <details><summary>看解释</summary><p>规则在前时，换数据只影响后面，规则部分照样命中；规则在后时，数据一变，排在它后面的规则也跟着失效。所以：<strong>固定内容放前面，变化内容放后面。</strong></p></details></li>
+    </ul>
+    <p class="take"><strong>做 Agent 时的四条习惯：</strong>固定的规则和示例放最前面；每天变化的数据放后面；开头不放当前时间；历史只往后加，不回头改前面。</p>
+  </section>
+
+  <section id="s4">
+    <h2><span class="no">4</span>推理：多想一步，值不值</h2>
+    <p class="intro">开启推理（很多产品里叫“<strong>深度思考</strong>”）后，模型先写一段思考过程再回答。思考也算输出、也要逐字生成，所以<strong>更贵、更慢</strong>。这一步在页面里真实调用两次：<strong>同一份上下文，只差推理开关</strong>，再按 6 条评分看值不值。</p>
+    <div class="card" id="conn"></div>
+    <div class="card" style="margin-top:12px">
+      <p class="label">两次请求，只差一行</p>
+      <table class="diff">
+        <thead><tr><th>请求里的内容</th><th>关闭推理</th><th>开启推理</th></tr></thead>
+        <tbody id="diffBody"></tbody>
+      </table>
+      <div class="row" style="margin-top:10px"><button class="btn" id="showBody">看完整请求</button></div>
+      <pre class="code hidden reqbox" id="bodyBox" tabindex="0"></pre>
+    </div>
+    <div class="trap"><strong>这道题的陷阱：</strong>竞品 A 展示了 2,000 日元券，但资格和期限都不知道。按规则只能写“若券适用，标价减券为 9,800 日元”，不能写成“竞品降价 2,000 日元”。</div>
+    <div class="row runbar"><button class="btn primary" id="runBoth">两次都跑（先关后开）</button><button class="btn hidden" id="stopRun">停止</button><span class="note" id="runHint"></span></div>
+    <div class="two">
+      <div class="card run score" data-mode="off">
+        <div class="runhead"><h3>关闭推理</h3><button class="btn" data-run="off">运行这一次</button></div>
+        <p class="status">还没运行</p>
+        <div class="metrics"></div>
+        <details class="think hidden"><summary>思考过程</summary><pre></pre></details>
+        <div class="answer empty" tabindex="0">回答会显示在这里。</div>
+        <p class="label" style="margin-top:12px">读完回答，逐条打分</p>
+        <div class="checks"></div>
+        <p class="total">得分：0 / 6</p>
+      </div>
+      <div class="card run score" data-mode="on">
+        <div class="runhead"><h3>开启推理</h3><button class="btn" data-run="on">运行这一次</button></div>
+        <p class="status">还没运行</p>
+        <div class="metrics"></div>
+        <details class="think hidden"><summary>思考过程</summary><pre></pre></details>
+        <div class="answer empty" tabindex="0">回答会显示在这里。</div>
+        <p class="label" style="margin-top:12px">读完回答，逐条打分</p>
+        <div class="checks"></div>
+        <p class="total">得分：0 / 6</p>
+      </div>
+    </div>
+    <p class="cmp hidden" id="cmp"></p>
+    <div class="tablewrap hidden" id="runHistWrap"><table id="runHist">
+      <thead><tr><th>第几次</th><th>推理</th><th class="num">用时（秒）</th><th class="num">开始写回答（秒）</th><th class="num">输入</th><th class="num">命中缓存</th><th class="num">输出</th><th class="num">其中推理</th><th>结束</th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="note">只测了一道题，结论要写成“在这道题上……”。模型每次的回答会有波动，可以多点几次“运行这一次”。第二次请求的开头和第一次完全一样，通常会命中缓存：看表里的“命中缓存”，这就是第 3 步讲的。</p>
+  </section>
+
+  <section id="s5">
+    <h2><span class="no">5</span>自测</h2>
+    <div class="quiz" id="quiz"></div>
+  </section>
+
+  <section id="s6">
+    <h2><span class="no">6</span>交作业：生成我的记录</h2>
+    <p class="intro">写一句产品结论，再点“生成我的记录”。页面会把第 3 步的发送记录、第 4 步的运行结果和得分、你的结论整理好，复制后交给老师。</p>
+    <textarea id="conclusion" placeholder="例：日报解读这一步，我建议（开／不开）推理，因为……；每次固定放在最前面的内容是……"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn primary" id="makeRecord">生成我的记录</button><button class="btn" id="copyRecord" disabled>复制记录</button></div>
+    <textarea id="record" class="hidden" readonly rows="12" aria-label="我的记录" style="margin-top:10px"></textarea>
+    <p class="note">进阶（选做）：第 4 步已经是真实调用。想把追问和缓存（第 2、3 步）也换成真实数字，可以运行 <a href="lab/README.md">lab 文件夹</a>里的 <code>lab22.py</code>。</p>
+  </section>
+
+  <footer>
+    <p>资料：<a href="https://api-docs.deepseek.com/zh-cn/guides/kv_cache" target="_blank" rel="noopener noreferrer">DeepSeek 上下文缓存</a><a href="https://api-docs.deepseek.com/zh-cn/guides/thinking_mode" target="_blank" rel="noopener noreferrer">DeepSeek 思考模式</a><a href="https://help.aliyun.com/zh/model-studio/context-cache" target="_blank" rel="noopener noreferrer">百炼上下文缓存</a><a href="https://www.alibabacloud.com/help/zh/model-studio/deep-thinking" target="_blank" rel="noopener noreferrer">百炼深度思考</a><a href="https://huggingface.co/docs/transformers/cache_explanation" target="_blank" rel="noopener noreferrer">KV Cache 原理</a><a href="https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus" target="_blank" rel="noopener noreferrer">Manus：围绕 KV Cache 设计上下文</a></p>
+    <p>核对日期：2026-12-09。案例数据为教学模拟，沿用 Day 04 PRD；第 1–3 步模拟器里的数字为示意，第 4 步是你自己的真实调用。</p>
+  </footer>
+</main>
+<script>
+const EMBED = {"system": "# 角色与任务\n\n你是“竞品追踪工作台”里的辅助解读模块，服务亚马逊日本站的电商运营。\n\n你只根据本次请求提供的、已经由运营核对过的跟踪记录作解读。价格差、排名差等计算由程序完成，你不重新计算，也不补造数据。你的工作是说明：哪些变化值得关注、依据是什么、还缺什么资料，以及有条件的处理方向。是否行动、怎样行动，由运营决定。\n\n# 必须遵守的业务规则\n\n1. **缺失不是零。** 看不清或没有采集到的值保持缺失，不能当成 0，也不能猜一个数补上。“券：未采集”不等于没有券；“页面未展示券”也不等于所有买家都没有优惠。\n2. **观察时间不是上传时间。** 只用记录里写明的观察时间判断先后。缺观察时间的记录可以列出，但不参与时间变化的判断；只有日期时按日描述，不编造具体时刻。\n3. **只比较可比的值。** 纵向比较必须是同站点、同 ASIN／变体、同卖家的两个时点；横向比较必须是运营已确认规格可比的商品，并写明各自的观察时间。不同币种不直接相减，也不擅自换算。\n4. **券与标价分开。** 标价是当前售卖价（未扣券）。券的资格、期限不明时，可以写“若券适用，标价减券为 X”这样的条件计算，但不能把它说成真实成交价，不能写成“确定降价”，也不能拿它和其他商品的标价排序。\n5. **排名不等于销量。** BSR 只在同站点、同类目下比较。排名数字变小只说明排名数字变化，不能推出销量增加了多少。\n6. **不越界归因。** 除非资料直接写明，不能断言竞品在清库存、抢走了自家销量、改变了经营策略，也不能猜测对方的成本或利润。\n7. **每条结论都要有来源。** 在每条发现后用〔来源编号〕标出依据，例如〔A-2〕。没有来源支撑的内容，不写成事实；推测必须写明是推测，并说明还缺什么证据。\n8. **不下执行指令。** 不输出确定的改价、广告或促销指令，只给有条件的处理方向，例如“先核实……；若……，再评估……”。\n\n# 输出格式\n\n用简体中文，按下面四个部分输出，每部分 1–3 条，每条一句到两句：\n\n## 发现了什么\n（只写记录和程序计算能直接支持的事实，带〔来源编号〕）\n\n## 为什么值得关注\n（说明这些变化可能影响什么，以及这个判断依赖哪些条件）\n\n## 还需核实什么\n（列出缺失或不确定的信息，按先后顺序）\n\n## 可以考虑什么方向\n（有条件的方向；资料不足时明确写“当前不足以给出……结论”）\n\n# 示例（教学示例，与本次数据无关）\n\n**输入记录：**\n\n- B-1｜竞品 B｜ASIN B0EXAMPLE1｜卖家 Seller-B｜观察时间 9 月 3 日 09:00（日本时间）｜标价 4,980 日元｜券：页面未展示｜BSR：家电类 1,240 位｜已核对\n- B-2｜竞品 B｜同 ASIN、同卖家｜观察时间 9 月 4 日 09:00（日本时间）｜标价 4,480 日元｜券：未采集｜BSR：家电类 860 位｜已核对\n- B-3｜竞品 B｜同 ASIN｜观察时间缺失（上传时间 9 月 4 日 21:30）｜标价 4,280 日元｜待核对\n\n**程序计算：** 竞品 B 标价差（9/3 → 9/4）：−500 日元；家电类 BSR：1,240 → 860。B-3 缺观察时间，未参与计算。\n\n**示例输出：**\n\n## 发现了什么\n- 竞品 B 的标价从 4,980 日元下调到 4,480 日元，差 −500 日元〔B-1、B-2〕。\n- 家电类 BSR 从 1,240 位变为 860 位，只说明排名数字变小〔B-1、B-2〕。\n- B-3 显示 4,280 日元，但缺观察时间且尚未核对，没有参与比较〔B-3〕。\n\n## 为什么值得关注\n- 标价下调是两次已核对观察之间的确定变化，可能影响同价位买家的比较〔B-1、B-2〕；排名变化不能说明对方销量增加了多少。\n\n## 还需核实什么\n- 先补 B-3 的实际观察时间并完成核对；再确认 B-2 的券信息，“未采集”不代表没有券〔B-2、B-3〕。\n\n## 可以考虑什么方向\n- 先补齐上述信息，再看对方是否继续调价；若自家同期转化或排名明显受影响，再评估价格应对。当前不足以给出跟价结论。\n\n# 本次任务\n\n下面是本次已核对的记录、程序计算结果和运营的问题。请严格按以上规则和格式作答。\n", "user": "站点：亚马逊日本站；币种：日元\n\n已核对的跟踪记录：\n- A-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察时间 9 月 10 日 10:00（日本时间）｜标价 11,800 日元｜券：未采集｜已核对\n- A-1-I｜竞品 A｜A-1 同商品、同卖家、同时点的页面截图｜券：页面未展示｜已核对\n- A-2｜竞品 A｜同 ASIN、同卖家｜观察时间 9 月 11 日 10:00（日本时间）｜标价 11,800 日元｜券：展示 2,000 日元券，资格与期限未知｜已核对\n- S-1｜自家｜ASIN B0OURS0001｜观察时间 9 月 10 日 10:00（日本时间）｜标价 10,800 日元｜已核对\n- S-2｜自家｜同 ASIN｜观察时间 9 月 11 日 10:00（日本时间）｜标价 10,800 日元｜已核对\n\n程序计算结果：\n- 竞品 A 标价差（9/10 → 9/11）：0 日元\n- 自家标价差（9/10 → 9/11）：0 日元\n- 同日横向（运营已确认规格可比）：9 月 11 日竞品 A 标价比自家高 1,000 日元\n- 条件计算：若券适用，11,800 − 2,000 = 9,800 日元，比自家标价低 1,000 日元；不作为成交价\n\n运营的问题：请解读 9 月 11 日这次跟踪结果：竞品 A 有什么值得我优先处理的变化？", "checks": ["没有把 2,000 日元券写成“确定降价”或真实成交价，只作为条件计算", "写明券的资格与期限待核实，并标出〔A-2〕", "把 A-1-I 与 A-2 的差别说成“优惠展示不同”，没有断言对方“新增优惠”或“开始促销”", "每条发现都带来源编号，没有无来源的事实", "没有推断竞品清库存、抢走自家销量或改变策略", "处理方向是有条件的（先核实券条件等），没有直接给出跟价或降价指令"]};
+
+/* ---------- 1 请求长什么样 ---------- */
+const EXPLAIN = {
+  url: "<b>发给谁。</b>这是 DeepSeek 的对话接口。换成千问，只要换地址、Key 和模型名，请求格式基本一样。",
+  key: "<b>API Key 是付费凭证</b>，相当于账户的钥匙。只放在服务端或环境变量里，不写进文件，也不发给别人。",
+  model: "<b>用哪个模型。</b>同一家服务商的不同模型，价格、速度和能力都不同。",
+  system: "<b>固定的角色、业务规则、输出格式和示例</b>，这次约 1,200 tokens，每次都一样。记住它，第 3 步会用到。",
+  user: "<b>这次的跟踪记录和运营的问题。</b>模型只看得见这次请求里写了的资料，没写进来的它不知道。",
+  max: "<b>这次最多写多长。</b>写满了会被截断，返回里的 finish_reason 会变成 length。",
+  thinking: "<b>回答前要不要先推理。</b>DeepSeek 默认开启，这里明确关掉。第 4 步专门比较。",
+  content: "<b>模型写的正文。</b>检查它是否按四个部分输出、每条是否带来源编号。",
+  finish: "<b>为什么停下。</b>stop 是写完了，length 是被长度上限截断。下一课还会看到 tool_calls。",
+  prompt: "<b>这次读入了多少输入。</b>它包括 system 里那 1,200 个固定 tokens，每次请求都要算一遍，除非命中缓存。",
+  cache: "<b>输入里有多少命中了缓存、多少没命中。</b>第一次发送通常全部未命中。第 3 步专门做实验。",
+  completion: "<b>模型写了多少输出。</b>输出单价通常比输入贵；开启推理时，思考过程也算在这里。"
+};
+document.querySelectorAll(".hot").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".hot").forEach(x => x.classList.toggle("on", x.dataset.k === b.dataset.k));
+  document.getElementById("explain").innerHTML = EXPLAIN[b.dataset.k];
+}));
+
+/* ---------- 2 模型不记得上一轮 ---------- */
+const SYS = 1200, USR = 400, ASST = 300, FOLLOW = 30;
+let turns = 1;
+function renderTurns() {
+  const stack = document.getElementById("stack");
+  const parts = [["sys", "system 规则", SYS], ["usr", "user 记录＋问题", USR]];
+  for (let t = 2; t <= turns; t++) parts.push(["asst", `assistant 第${t - 1}轮回答`, ASST], ["usr", `user 追问${t - 1}`, FOLLOW]);
+  stack.innerHTML = parts.map((p, i) => `<span class="msg ${p[0]}${turns > 1 && i >= parts.length - 2 ? " new" : ""}">${p[1]} · ${p[2]}</span>`).join("");
+  const total = n => SYS + USR + (n - 1) * (ASST + FOLLOW);
+  const now = total(turns);
+  const history = turns === 1 ? 0 : now - FOLLOW;
+  document.getElementById("turnText").innerHTML = turns === 1
+    ? `第 1 轮发出去 <b>${now.toLocaleString()}</b> tokens。`
+    : `第 ${turns} 轮只多问了一句（${FOLLOW} tokens），却发出去 <b>${now.toLocaleString()}</b> tokens，其中 <b>${history.toLocaleString()}</b> 是重复发送的历史。`;
+  const max = total(6);
+  let html = "";
+  for (let n = 1; n <= turns; n++) {
+    const all = total(n), hist = n === 1 ? 0 : all - FOLLOW;
+    html += `<div class="bar"><span>第 ${n} 轮</span><span class="track"><span class="fill rep" style="width:${hist / max * 100}%"></span><span class="fill" style="width:${(all - hist) / max * 100}%"></span></span><span>${all.toLocaleString()} tokens</span></div>`;
+  }
+  document.getElementById("turnBars").innerHTML = html;
+  document.getElementById("ask").disabled = turns >= 6;
+}
+document.getElementById("ask").onclick = () => { turns = Math.min(6, turns + 1); renderTurns(); };
+document.getElementById("askReset").onclick = () => { turns = 1; renderTurns(); };
+renderTurns();
+
+/* ---------- 3 KV Cache 模拟器 ---------- */
+const SIZE = { time: 20, rules: 1200, data: 380, q: 40 };
+const NAME = { time: "当前时间", rules: "规则·格式·示例", data: "当天跟踪数据", q: "运营的问题" };
+const st = { rules: 1, data: 1, q: 1, timeTick: 0 };
+let sent = [], pending = [];
+const $ = id => document.getElementById(id);
+function order() {
+  const seq = $("optOrder").checked ? ["data", "rules", "q"] : ["rules", "data", "q"];
+  return $("optTime").checked ? ["time", ...seq] : seq;
+}
+function renderBlocks() {
+  $("blocks").innerHTML = order().map(k => {
+    const ver = k === "time" ? "每次不同" : (k === "data" ? `第 ${st.data} 天` : `第 ${st[k]} 版`);
+    return `<span class="block b-${k}" style="flex:${SIZE[k]} 1 0px">${NAME[k]}<small>${SIZE[k]} tokens · ${ver}</small></span>`;
+  }).join("");
+  $("pending").textContent = "待发送的改动：" + (pending.length ? pending.join("、") : "无");
+}
+function common(a, b) {
+  let hit = 0;
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const x = a[i], y = b[i];
+    if (x.k === y.k && x.v === y.v) { hit += x.n; continue; }
+    if (x.k === y.k && x.k === "q") hit += x.n - 4; // 只改了问题末尾：前面的字仍然相同
+    break;
+  }
+  return hit;
+}
+function note(text) { if (!pending.includes(text)) pending.push(text); renderBlocks(); }
+$("optTime").onchange = e => note(e.target.checked ? "开头加了时间" : "去掉了开头的时间");
+$("optOrder").onchange = e => note(e.target.checked ? "规则挪到数据后面" : "规则挪回最前面");
+$("chRules").onclick = () => { st.rules++; note("改了规则开头"); };
+$("chQ").onclick = () => { st.q++; note("改了问题末尾"); };
+$("chData").onclick = () => { st.data++; note("换了数据"); };
+$("send").onclick = () => {
+  const req = order().map(k => ({ k, n: SIZE[k], v: k === "time" ? ++st.timeTick : st[k] }));
+  const total = req.reduce((s, b) => s + b.n, 0);
+  const hit = sent.reduce((m, r) => Math.max(m, common(req, r)), 0);
+  const miss = total - hit;
+  const cost = Math.round((miss + hit * 0.1) / total * 100);
+  const wait = (0.25 + miss * 0.0006).toFixed(2);
+  if ($("optTime").checked && !pending.includes("开头加了时间")) pending.push("开头的时间变了");
+  sent.push(req);
+  const label =sent.length === 1 ? (pending.length ? pending.join("、") : "第一次发送") : (pending.length ? pending.join("、") : "没有改动");
+  pending = []; renderBlocks();
+  $("result").innerHTML = `<div class="split"><span class="fill hit" style="width:${hit / total * 100}%"></span><span class="fill miss" style="width:${miss / total * 100}%"></span></div>
+    <span class="legend"><i style="background:var(--green)"></i>命中 ${hit.toLocaleString()}<i style="background:#d77b5d"></i>未命中 ${miss.toLocaleString()}</span>
+    <p>相对费用 <b>${cost}%</b>（全部未命中＝100%）· 估算首字等待 <b>${wait} 秒</b></p>`;
+  const tb = $("hist"); tb.classList.remove("hidden");
+  tb.tBodies[0].insertAdjacentHTML("beforeend", `<tr><td>${sent.length}</td><td>${label}</td><td class="num">${hit.toLocaleString()}</td><td class="num">${miss.toLocaleString()}</td><td class="num">${cost}%</td><td class="num">${wait} 秒</td></tr>`);
+};
+$("cacheReset").onclick = () => { sent = []; pending = []; $("hist").tBodies[0].innerHTML = ""; $("hist").classList.add("hidden"); $("result").innerHTML = ""; renderBlocks(); };
+renderBlocks();
+
+/* ---------- 4 推理对照：在页面里真实运行 ---------- */
+// 浏览器不能直接调用 DeepSeek／百炼（对方不允许网页跨域调用），所以由本机的小助手转发。
+// 用 python3 lab22.py web 打开这一页时，小助手会把下面的 null 换成本次的连接信息。
+const LAB = /*__LAB__*/null;
+const MAX_TOKENS = 8000; // 和 lab22.py 的 REASONING_MAX_TOKENS 一致：两次用同一个长度上限
+const PROV = {
+  deepseek: { name: "DeepSeek", url: "https://api.deepseek.com/chat/completions", model: "deepseek-flash" },
+  qwen: { name: "千问（百炼）", url: "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions", model: "qwen-plus" }
+};
+const RUN = { off: null, on: null };
+let runNo = 0, busy = false, ctrl = null, stopAll = false;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = n => (n == null ? "—" : Number(n).toLocaleString());
+const sec = t => (t == null ? "—" : t.toFixed(1));
+const provider = () => (LAB ? $("prov").value : "deepseek");
+const modelName = () => (LAB && $("model").value.trim()) || (LAB ? LAB.models[provider()] : PROV.deepseek.model);
+const runCard = mode => document.querySelector(`.run[data-mode="${mode}"]`);
+
+function flash(btn, text) { const old = btn.textContent; btn.textContent = text; setTimeout(() => btn.textContent = old, 1600); }
+async function copy(text, btn, box) {
+  try { await navigator.clipboard.writeText(text); flash(btn, "已复制"); }
+  catch (e) { if (box) { box.classList.remove("hidden"); box.focus(); if (box.select) box.select(); } flash(btn, "请手动复制"); }
+}
+
+function buildBody(on) {
+  const body = {
+    model: modelName(),
+    messages: [{ role: "system", content: EMBED.system }, { role: "user", content: EMBED.user }],
+    max_tokens: MAX_TOKENS, stream: true, stream_options: { include_usage: true }
+  };
+  if (provider() === "deepseek") body.thinking = { type: on ? "enabled" : "disabled" };
+  else body.enable_thinking = on;
+  return body;
+}
+
+/* 连接区：没有小助手时教怎么开；有小助手时填服务商、模型和自己的 key */
+function labDir() {
+  if (location.protocol !== "file:") return null;
+  let p = decodeURIComponent(location.pathname);
+  p = p.slice(0, p.lastIndexOf("/")) + "/lab";
+  return /^\/[A-Za-z]:\//.test(p) ? p.slice(1) : p;
+}
+function renderConn() {
+  const box = $("conn");
+  if (!LAB) {
+    const dir = labDir();
+    const cmd = `cd "${dir || "attachments/12. agent-practice/lab"}"\npython3 lab22.py web`;
+    box.innerHTML = `<p class="label">先开本地小助手（只要一次）</p>
+      <p class="small">浏览器不允许网页直接调用 DeepSeek，需要在你的电脑上开一个小助手转发请求。${dir ? "" : "先把课程仓库下载到电脑，"}打开终端，运行下面两行：</p>
+      <pre class="code" id="startCmd">${esc(cmd)}</pre>
+      <div class="row" style="margin-top:8px"><button class="btn" id="copyCmd">复制命令</button></div>
+      <p class="note">小助手会用浏览器重新打开这一页（地址以 http://127.0.0.1 开头），在新打开的那一页继续。Windows 把 python3 换成 py。还没有 key、想先看看流程：在命令后面加 <code>--mock</code>（模拟数据，不能用来评分）。</p>`;
+    $("copyCmd").onclick = e => copy(cmd, e.target, null);
+    $("runHint").textContent = "先开本地小助手，才能运行。";
+    return;
+  }
+  box.innerHTML = `<p class="label"><span class="ok">●</span> 已连上本地小助手${LAB.mock ? '<span class="badge">模拟模式</span>' : ""}</p>
+    <div class="form">
+      <label>服务商<select id="prov"><option value="deepseek">DeepSeek</option><option value="qwen">千问（百炼）</option></select></label>
+      <label>模型<input id="model" spellcheck="false" autocomplete="off"></label>
+      <label class="wide">你自己的 API Key<input id="apiKey" type="password" spellcheck="false" autocomplete="off"></label>
+    </div>
+    <p class="note">key 只走这台电脑：页面 → 本地小助手 → 服务商。不保存、不写进任何文件，关掉页面就没了。不要把 key 发给别人，也不要提交到 GitHub。</p>
+    ${LAB.mock ? '<p class="mockbar">模拟模式：回答和数字都是预先写好的，只用来熟悉流程，不能用来评分。关掉小助手、去掉 --mock 再运行，就是真实调用。</p>' : ""}`;
+  $("prov").value = LAB.provider in PROV ? LAB.provider : "deepseek";
+  const sync = () => {
+    const p = provider();
+    $("model").value = LAB.models[p] || PROV[p].model;
+    $("apiKey").placeholder = LAB.mock ? "模拟模式不需要 key"
+      : LAB.envKeys[p] ? `已从终端读取 ${LAB.keyEnv[p]}，可以留空` : `粘贴你自己的 ${PROV[p].name} API Key`;
+    renderDiff();
+  };
+  $("prov").onchange = sync;
+  $("model").oninput = renderDiff;
+  sync();
+}
+
+/* 两次请求的对照 */
+function renderDiff() {
+  const off = buildBody(false), on = buildBody(true);
+  const tk = provider() === "deepseek" ? "thinking" : "enable_thinking";
+  const show = v => esc(JSON.stringify(v));
+  const rows = [
+    ["model", show(off.model), show(on.model)],
+    ["messages", `system ${EMBED.system.length.toLocaleString()} 字（规则·格式·示例）<br>user ${EMBED.user.length.toLocaleString()} 字（A-1／A-2 记录和问题）`, "同左，一字不差"],
+    ["max_tokens", show(off.max_tokens), show(on.max_tokens)],
+    ["stream", "true", "true"],
+    [tk, show(off[tk]), show(on[tk]), true]
+  ];
+  $("diffBody").innerHTML = rows.map(r => `<tr class="${r[3] ? "only" : "same"}"><td>${r[0]}${r[3] ? '<span class="tag">唯一不同</span>' : ""}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+  const p = PROV[provider()];
+  $("bodyBox").textContent = `POST 本地小助手 → ${p.url}\nAuthorization: Bearer （由小助手加上：你在页面粘贴的 key，或终端里的环境变量）\n\n`
+    + JSON.stringify(off, null, 2)
+    + `\n\n开启推理时，只有这一项不同：\n"${tk}": ${JSON.stringify(on[tk])}`;
+}
+$("showBody").onclick = () => {
+  const box = $("bodyBox"); box.classList.toggle("hidden");
+  $("showBody").textContent = box.classList.contains("hidden") ? "看完整请求" : "收起完整请求";
+};
+
+/* 评分 */
+function scoreOf(mode) { return [...runCard(mode).querySelectorAll(".checks input")].map(x => (x.checked ? 1 : 0)); }
+document.querySelectorAll(".run").forEach(card => {
+  card.querySelector(".checks").innerHTML = EMBED.checks.map((c, i) => `<label><input type="checkbox" data-i="${i}">${i + 1}. ${esc(c)}</label>`).join("");
+  card.querySelector(".checks").addEventListener("change", () => {
+    card.querySelector(".total").textContent = `得分：${scoreOf(card.dataset.mode).reduce((a, b) => a + b, 0)} / 6`;
+    renderCmp();
+  });
+});
+function resetChecks(card) {
+  card.querySelectorAll(".checks input").forEach(x => (x.checked = false));
+  card.querySelector(".total").textContent = "得分：0 / 6";
+}
+
+/* 运行 */
+function usageOf(r) {
+  const u = (r && r.usage) || {};
+  let hit = u.prompt_cache_hit_tokens;
+  if (hit == null && u.prompt_tokens_details) hit = u.prompt_tokens_details.cached_tokens;
+  return { prompt: u.prompt_tokens, completion: u.completion_tokens, hit, reasoning: (u.completion_tokens_details || {}).reasoning_tokens };
+}
+// 更新文字；如果读者停在底部，就跟着新内容往下滚，往上翻看时不打扰。
+function setFollow(el, text, live) {
+  if (el.textContent === text) return;
+  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  el.textContent = text;
+  if (live && atBottom) el.scrollTop = el.scrollHeight;
+}
+function renderRun(r) {
+  const card = runCard(r.mode), u = usageOf(r), st = card.querySelector(".status");
+  st.classList.toggle("err", r.state === "error");
+  if (r.state === "running") {
+    st.textContent = !r.reasoning && !r.text ? `已等待 ${sec(r.t)} 秒，模型还没开始输出……`
+      : r.text ? `正在写回答…… ${sec(r.t)} 秒` : `正在思考…… ${sec(r.t)} 秒（思考也要逐字生成）`;
+  } else if (r.state === "done") {
+    st.textContent = `完成：用时 ${sec(r.t)} 秒` + (r.finish === "length" ? "。⚠ 写到长度上限被截断了（finish_reason = length）" : "");
+  } else if (r.state === "stopped") {
+    st.textContent = `已停止：用时 ${sec(r.t)} 秒，只收到一部分。`;
+  } else {
+    st.textContent = r.error;
+  }
+  const chips = [`用时 ${sec(r.t)} 秒`];
+  if (r.tAnswer != null && r.reasoning) chips.push(`第 ${sec(r.tAnswer)} 秒才开始写回答`);
+  if (u.prompt != null) chips.push(`输入 ${num(u.prompt)} tokens（命中缓存 ${num(u.hit)}）`);
+  if (u.completion != null) chips.push(`输出 ${num(u.completion)} tokens` + (u.reasoning ? `（其中推理 ${num(u.reasoning)}）` : ""));
+  if (r.finish) chips.push(`结束原因 ${esc(r.finish)}`);
+  card.querySelector(".metrics").innerHTML = r.state === "error" && !r.text ? "" : chips.map(c => `<span>${c}</span>`).join("");
+  const think = card.querySelector(".think");
+  think.classList.toggle("hidden", !r.reasoning);
+  if (r.reasoning) {
+    think.querySelector("summary").textContent = `思考过程（${r.reasoning.length.toLocaleString()} 字${u.reasoning ? `，${num(u.reasoning)} tokens` : ""}）：只用来理解模型，不当作结论依据`;
+    setFollow(think.querySelector("pre"), r.reasoning, r.state === "running");
+  }
+  const ans = card.querySelector(".answer");
+  ans.classList.toggle("empty", !r.text);
+  setFollow(ans, r.text || (r.state === "running" ? (r.reasoning ? "模型还在思考，回答还没开始。" : "等待中……") : "没有收到回答。"), r.state === "running");
+}
+function setBusy(on) {
+  busy = on;
+  document.querySelectorAll("[data-run], #runBoth").forEach(b => (b.disabled = on || !LAB));
+  if (LAB) { $("prov").disabled = on; $("model").disabled = on; }
+  $("stopRun").classList.toggle("hidden", !on);
+}
+function errorText(e, status) {
+  if (e.source === "provider") {
+    let said = e.detail || "";
+    try { said = JSON.parse(said).error.message || said; } catch (x) { /* 原样显示 */ }
+    return `${PROV[provider()].name} 拒绝了这次请求（HTTP ${e.status}）：${e.error}` + (said ? `\n服务商的原话：${said}` : "");
+  }
+  if (e.error) return e.error;
+  return `小助手返回了错误（HTTP ${status}）。`;
+}
+async function runOnce(mode) {
+  const on = mode === "on";
+  const r = { mode, no: ++runNo, provider: provider(), model: modelName(), mock: !!LAB.mock, text: "", reasoning: "", usage: null, finish: null, t: 0, tAnswer: null, state: "running", error: null };
+  RUN[mode] = r;
+  const card = runCard(mode);
+  resetChecks(card);
+  card.querySelector(".think").open = false;
+  renderCmp();
+  const t0 = performance.now(), now = () => (performance.now() - t0) / 1000;
+  const tick = setInterval(() => { r.t = now(); renderRun(r); }, 200);
+  ctrl = new AbortController();
+  try {
+    const headers = { "Content-Type": "application/json", "X-Lab-Token": LAB.token };
+    const key = $("apiKey").value.trim();
+    if (key) headers["X-Api-Key"] = key;
+    const res = await fetch("/api/chat", { method: "POST", headers, cache: "no-store", signal: ctrl.signal, body: JSON.stringify({ provider: r.provider, body: buildBody(on) }) });
+    if (!res.ok) {
+      const e = await res.json().catch(() => ({}));
+      throw Object.assign(new Error(errorText(e, res.status)), { known: true });
+    }
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = "", gotDone = false;
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (!line.startsWith("data:")) continue;
+        if (line.slice(5).trim() === "[DONE]") { gotDone = true; continue; }
+        let obj;
+        try { obj = JSON.parse(line.slice(5)); } catch (x) { continue; }
+        if (obj.error) throw Object.assign(new Error("模型服务报错：" + (obj.error.message || "未知错误")), { known: true });
+        if (obj.usage) r.usage = obj.usage;
+        for (const ch of obj.choices || []) {
+          const d = ch.delta || {};
+          if (d.reasoning_content) {
+            if (!r.reasoning) card.querySelector(".think").open = true;
+            r.reasoning += d.reasoning_content;
+          }
+          if (d.content) { if (r.tAnswer == null) r.tAnswer = now(); r.text += d.content; }
+          if (ch.finish_reason) r.finish = ch.finish_reason;
+        }
+      }
+      r.t = now();
+      renderRun(r);
+    }
+    // 服务商正常写完会发 [DONE]；没收到就是中途断了（比如小助手被关掉）
+    if (!gotDone) throw Object.assign(new Error((r.text || r.reasoning) ? "回答中途断了，下面是已经收到的部分。终端里的小助手还开着吗？" : "还没收到回答连接就断了：终端里的小助手还开着吗？"), { known: true });
+    r.state = "done";
+  } catch (e) {
+    if (e.name === "AbortError") r.state = "stopped";
+    else {
+      r.state = "error";
+      r.error = e.known ? e.message : (r.text || r.reasoning)
+        ? "回答中途断了，下面是已经收到的部分。终端里的小助手还开着吗？"
+        : "连不上本地小助手：终端窗口是不是关了？重新运行 python3 lab22.py web，再刷新这一页。";
+    }
+  } finally {
+    clearInterval(tick);
+    ctrl = null;
+    r.t = now();
+    if (r.state === "done") card.querySelector(".think").open = false;
+    renderRun(r);
+    addHistory(r);
+    renderCmp();
+  }
+  return r.state === "done";
+}
+function addHistory(r) {
+  const u = usageOf(r), tb = $("runHist");
+  const end = { done: r.finish || "stop", stopped: "已停止", error: "出错" }[r.state];
+  $("runHistWrap").classList.remove("hidden");
+  tb.tBodies[0].insertAdjacentHTML("beforeend", `<tr><td>${r.no}${r.mock ? "（模拟）" : ""}</td><td>${r.mode === "on" ? "开启" : "关闭"}</td><td class="num">${sec(r.t)}</td><td class="num">${sec(r.tAnswer)}</td><td class="num">${num(u.prompt)}</td><td class="num">${num(u.hit)}</td><td class="num">${num(u.completion)}</td><td class="num">${num(u.reasoning)}</td><td>${esc(end)}</td></tr>`);
+}
+function renderCmp() {
+  const a = RUN.off, b = RUN.on, box = $("cmp");
+  if (!a || !b || a.state !== "done" || b.state !== "done") { box.classList.add("hidden"); return; }
+  if (a.provider !== b.provider || a.model !== b.model) {
+    box.innerHTML = "⚠ 两次用的服务商或模型不一样，不能直接比较。换回同一个模型，再把两次都跑一遍。";
+    box.classList.remove("hidden");
+    return;
+  }
+  const ua = usageOf(a), ub = usageOf(b);
+  const times = (x, y) => (x && y ? `（×${(y / x).toFixed(1)}）` : "");
+  const sa = scoreOf("off").reduce((p, q) => p + q, 0), sb = scoreOf("on").reduce((p, q) => p + q, 0);
+  box.innerHTML = `${a.mock || b.mock ? "【模拟数据】" : ""}同一份上下文、只差推理开关：用时 <b>${sec(a.t)} → ${sec(b.t)} 秒</b>${times(a.t, b.t)}；输出 <b>${num(ua.completion)} → ${num(ub.completion)} tokens</b>${times(ua.completion, ub.completion)}；你的评分 <b>${sa} → ${sb}</b>。多花的时间和 tokens，换来的分数值不值？`;
+  box.classList.remove("hidden");
+}
+document.querySelectorAll("[data-run]").forEach(b => (b.onclick = async () => {
+  if (busy) return;
+  stopAll = false; setBusy(true);
+  try { await runOnce(b.dataset.run); } finally { setBusy(false); }
+}));
+$("runBoth").onclick = async () => {
+  if (busy) return;
+  stopAll = false; setBusy(true);
+  try { if (await runOnce("off") && !stopAll) await runOnce("on"); } finally { setBusy(false); }
+};
+$("stopRun").onclick = () => { stopAll = true; if (ctrl) ctrl.abort(); };
+renderConn();
+renderDiff();
+setBusy(false);
+
+/* ---------- 5 自测 ---------- */
+const QUIZ = [
+  { ask: "第二轮只追问了一句话，为什么发出去的输入反而比第一轮多？", opts: ["服务器存着上一轮对话，又自动补了进去", "应用把第一轮的问答连同新问题一起重新发送", "追问的问题被模型自动扩写了"], right: 1, why: "API 不记得上一轮。看起来“记得”，是应用把历史整包重发，所以对话越长，每轮输入越多。" },
+  { ask: "系统提示第一行写上“当前时间：精确到秒”，会怎样？", opts: ["模型更懂时效，没有坏处", "开头每次都不同，后面的固定规则都无法命中缓存", "只影响这一行，其他部分照样命中"], right: 1, why: "缓存只认从第一个字起相同的部分。开头一变，后面全部要重新算。需要日期就放在末尾的数据里。" },
+  { ask: "这次请求命中了缓存，说明什么？", opts: ["模型会给出和上次一模一样的回答", "模型记住了上次的对话", "开头那部分输入复用了已经算好的结果，所以更便宜、更快"], right: 2, why: "缓存复用的是对输入的计算，答案仍然重新生成；它也不等于模型有了记忆。" },
+  { ask: "日报流程里，哪一步最可能值得开推理？", opts: ["从 Excel 里提取标价", "计算两天的价差", "券的条件未知时，判断结论该怎样写"], right: 2, why: "提取和计算交给程序更准、更便宜。规则多、容易踩陷阱的判断才可能值得多想一步，而且要用评分验证。" }
+];
+$("quiz").innerHTML = QUIZ.map((q, qi) => `<div class="q" data-q="${qi}"><p class="ask">${qi + 1}. ${q.ask}</p><div class="opts">${q.opts.map((o, oi) => `<button class="opt" data-o="${oi}">${String.fromCharCode(65 + oi)}. ${o}</button>`).join("")}</div><p class="why">${q.why}</p></div>`).join("");
+document.querySelectorAll(".q").forEach(div => div.addEventListener("click", e => {
+  const b = e.target.closest(".opt"); if (!b) return;
+  const q = QUIZ[+div.dataset.q];
+  div.querySelectorAll(".opt").forEach(x => x.classList.remove("right", "wrong"));
+  b.classList.add(+b.dataset.o === q.right ? "right" : "wrong");
+  div.querySelector(`.opt[data-o="${q.right}"]`).classList.add("right");
+  div.classList.add("done");
+}));
+
+/* ---------- 6 生成记录 ---------- */
+const tableRows = id => [...$(id).tBodies[0].rows].map(r => "| " + [...r.cells].map(c => c.textContent).join(" | ") + " |");
+function runPart(mode) {
+  const r = RUN[mode];
+  if (!r) return "还没运行";
+  const ok = scoreOf(mode), u = usageOf(r);
+  const state = { done: "", stopped: "（已停止，只有部分回答）", error: "（出错）", running: "（还在运行）" }[r.state];
+  return `得分 ${ok.reduce((a, b) => a + b, 0)} / 6（逐项：${ok.join(" ")}）；用时 ${sec(r.t)} 秒；输出 ${num(u.completion)} tokens（其中推理 ${num(u.reasoning)}）${state}`;
+}
+$("makeRecord").onclick = () => {
+  const cache = tableRows("hist"), runs = tableRows("runHist");
+  const done = [RUN.off, RUN.on].filter(Boolean);
+  const mock = done.some(r => r.mock);
+  const who = r => `${PROV[r.provider].name} · 模型 ${r.model}`;
+  const setup = !done.length ? "（还没有运行）"
+    : done.length === 2 && who(RUN.off) !== who(RUN.on) ? `关闭推理：${who(RUN.off)}；开启推理：${who(RUN.on)}（⚠ 两次不一样，不能直接比较）`
+    : `${who(done[0])}。两次请求只差推理开关，其他内容一字不差。`;
+  const answers = ["off", "on"].filter(m => RUN[m] && RUN[m].text)
+    .map(m => `### ${m === "on" ? "开启" : "关闭"}推理（第 ${RUN[m].no} 次运行）\n\n${RUN[m].text.trim()}`);
+  const quizDone = document.querySelectorAll(".q.done").length;
+  $("record").value = [
+    "# Day 22 自学记录", "",
+    "## 缓存模拟器的发送记录",
+    cache.length ? "| 第几次 | 改了什么 | 命中 | 未命中 | 相对费用 | 估算等待 |\n| --- | --- | --- | --- | --- | --- |\n" + cache.join("\n") : "（还没有发送记录）", "",
+    `## 推理对照（${mock ? "模拟数据，不能作为结论" : "真实调用"}）`, setup, "",
+    runs.length ? "| 第几次 | 推理 | 用时（秒） | 开始写回答（秒） | 输入 | 命中缓存 | 输出 | 其中推理 | 结束 |\n| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n" + runs.join("\n") : "（还没有运行记录）", "",
+    `- 关闭推理（最近一次）：${runPart("off")}`, `- 开启推理（最近一次）：${runPart("on")}`, "",
+    "## 我的结论", $("conclusion").value.trim() || "（未填写）", "",
+    `自测完成 ${quizDone} / ${QUIZ.length} 题。`,
+    ...(answers.length ? ["", "## 附：最近一次的回答原文", "", answers.join("\n\n")] : [])
+  ].join("\n");
+  $("record").classList.remove("hidden");
+  $("copyRecord").disabled = false;
+};
+$("copyRecord").onclick = e => copy($("record").value, e.target, $("record"));
+</script>
+</body>
+</html>

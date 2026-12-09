@@ -41,3 +41,9 @@ Thumbs.db
 
 # Preserved history of the imported Sites project (not course source)
 .site-history/
+
+# Agent practice lab: local run results, Python caches and key files stay on each learner's computer
+attachments/12. agent-practice/lab/results/
+__pycache__/
+.env
+.env.*
