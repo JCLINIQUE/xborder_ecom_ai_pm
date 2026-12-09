@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Day 24｜上下文与记忆：每一轮让模型看到什么</title>
+<style>
+
+:root{--ink:#182c42;--muted:#5b6978;--blue:#194da2;--blue-soft:#e8eef9;--line:#dbe2e9;--light:#f3f6fa;--amber:#8a5a16;--amber-soft:#fbf3e6;--green:#1f6b45;--green-soft:#e7f4ec;--red:#a1332b;--red-soft:#fbeceb}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;color:var(--ink);background:#fff;font:1rem/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:880px;margin:auto;padding:36px 28px 64px}
+a{color:var(--blue);text-underline-offset:3px}
+h1,h2,h3,p{margin:0}
+.crumb{font-size:.875rem;color:var(--muted)}
+h1{font-size:1.75rem;line-height:1.4;margin:6px 0 10px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.chip{font-size:.8125rem;padding:2px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:#fff}
+.lead{color:#3b4d62;margin-top:10px}
+nav.steps{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);margin:22px -28px 0;padding:8px 28px;display:flex;gap:6px 16px;overflow-x:auto;white-space:nowrap;font-size:.875rem}
+nav.steps a{text-decoration:none;color:var(--muted)}
+nav.steps a:hover{color:var(--blue)}
+section{margin-top:34px;padding-top:6px}
+h2{font-size:1.3rem;line-height:1.5;display:flex;gap:10px;align-items:baseline}
+h2 .no{font:600 .875rem/1 ui-monospace,SFMono-Regular,monospace;color:#fff;background:var(--blue);border-radius:6px;padding:5px 7px}
+.intro{margin:10px 0 14px;color:#2d4157}
+.take{margin-top:14px;padding:11px 15px;background:var(--light);border-left:3px solid var(--blue);font-size:.9375rem}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px;background:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.label{font-size:.8125rem;color:var(--muted);margin-bottom:6px;font-weight:600}
+pre.code{margin:0;font:.84rem/1.8 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word;background:var(--light);border-radius:8px;padding:12px 14px;color:#33465c}
+.hot{font:inherit;color:var(--blue);background:var(--blue-soft);border:1px dashed #8aa6d6;border-radius:4px;padding:0 3px;cursor:pointer}
+.hot:hover,.hot.on{background:var(--blue);color:#fff;border-style:solid}
+.hot:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.explain{margin-top:12px;min-height:3.6em;padding:10px 14px;border-radius:8px;background:var(--amber-soft);color:#4a3a1c;font-size:.9375rem}
+button.btn{font:inherit;font-size:.9rem;border:1px solid var(--blue);color:var(--blue);background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+button.btn:hover{background:var(--blue-soft)}
+button.btn.primary{background:var(--blue);color:#fff}
+button.btn.primary:hover{background:#123d82}
+button.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stack{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.msg{font-size:.8125rem;padding:4px 9px;border-radius:6px;border:1px solid var(--line);background:#fff}
+.msg.sys{background:#eef1f6}.msg.usr{background:var(--blue-soft)}.msg.asst{background:var(--green-soft)}.msg.new{outline:2px solid var(--amber)}
+.bars{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+.bar{display:grid;grid-template-columns:64px 1fr 92px;gap:8px;align-items:center;font-size:.8125rem}
+.track{height:14px;background:var(--light);border-radius:4px;overflow:hidden;display:flex}
+.fill{height:100%;background:#8aa6d6}.fill.rep{background:#c9d6ec}
+.fill.hit{background:var(--green)}.fill.miss{background:#d77b5d}
+.blocks{display:flex;gap:4px;margin:10px 0;min-height:44px}
+.block{border-radius:6px;padding:4px 8px;font-size:.78rem;line-height:1.35;color:#fff;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:112px}
+@media(max-width:760px){.blocks{flex-wrap:wrap}.block{min-width:0;flex:1 1 40%!important}}
+.block small{display:block;opacity:.85}
+.b-time{background:#8a5a16}.b-rules{background:#194da2}.b-data{background:#4f7a3a}.b-q{background:#6b4fa0}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:12px 0}
+.controls label{font-size:.9rem;display:flex;gap:8px;align-items:center;cursor:pointer}
+.result{margin-top:12px;font-size:.9375rem}
+.split{height:18px;border-radius:5px;overflow:hidden;display:flex;background:var(--light);margin:6px 0}
+.legend{font-size:.8125rem;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font-size:.84rem;margin-top:12px}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:var(--light);font-weight:600}
+td.num,th.num{text-align:right;white-space:nowrap}
+.tasks{margin:14px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.tasks li{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:.9375rem}
+details summary{cursor:pointer;color:var(--blue);font-size:.875rem;margin-top:4px}
+details p{margin-top:6px;font-size:.9rem;color:#2d4157}
+ol.steps-list{margin:10px 0;padding-left:22px}
+ol.steps-list li+li{margin-top:4px}
+.trap{background:var(--red-soft);color:#5d1f1a;border-radius:8px;padding:9px 13px;font-size:.9rem;margin:10px 0}
+.score h3{font-size:1rem;margin-bottom:8px}
+.score label{display:flex;gap:8px;align-items:flex-start;font-size:.875rem;padding:4px 0;cursor:pointer}
+.score input[type=checkbox]{margin-top:5px;accent-color:var(--blue);flex:0 0 auto}
+.score .total{margin-top:8px;font-weight:600}
+.score .wait{margin-top:8px;font-size:.875rem;display:flex;gap:6px;align-items:center}
+input[type=number]{width:72px;font:inherit;padding:2px 6px;border:1px solid var(--line);border-radius:6px}
+textarea{width:100%;font:inherit;font-size:.9rem;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:76px;resize:vertical}
+.quiz{display:flex;flex-direction:column;gap:12px}
+.q{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.q p.ask{font-weight:600;margin-bottom:8px}
+.q .opts{display:flex;flex-direction:column;gap:6px}
+.q button.opt{text-align:left;font:inherit;font-size:.9rem;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;color:var(--ink)}
+.q button.opt:hover{border-color:var(--blue)}
+.q button.opt.right{background:var(--green-soft);border-color:var(--green)}
+.q button.opt.wrong{background:var(--red-soft);border-color:var(--red)}
+.q .why{margin-top:8px;font-size:.9rem;color:#2d4157;display:none}
+.q.done .why{display:block}
+.note{font-size:.8125rem;color:var(--muted);margin-top:8px}
+.hidden{display:none}
+footer{margin-top:40px;padding-top:14px;border-top:1px solid var(--line);font-size:.8125rem;color:var(--muted)}
+footer a{margin-right:10px}
+@media(max-width:760px){main{padding:24px 16px 48px}nav.steps{margin:18px -16px 0;padding:8px 16px}h1{font-size:1.45rem}.two,.controls{grid-template-columns:1fr}.bar{grid-template-columns:56px 1fr 80px}table{font-size:.78rem}th,td{padding:5px 4px}}
+@media print{nav.steps{display:none}.hot{border:0;background:none;color:inherit}}
+.small{font-size:.9rem;color:#2d4157}
+.ok{color:var(--green)}
+.badge{display:inline-block;font-size:.75rem;line-height:1.6;padding:0 8px;margin-left:8px;border-radius:999px;background:var(--amber-soft);color:var(--amber);border:1px solid #e4c99a}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:10px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:.8125rem;font-weight:600;color:var(--muted)}
+.form .wide{grid-column:1/-1}
+.form input,.form select,.form textarea{font:inherit;font-size:.9rem;font-weight:400;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.form input:disabled,.form select:disabled{background:var(--light)}
+.mockbar{margin-top:10px;padding:8px 12px;border-radius:8px;background:var(--amber-soft);color:#4a3a1c;font-size:.875rem}
+table.diff{margin-top:4px}
+table.diff td{font-size:.84rem;overflow-wrap:anywhere;word-break:break-word}
+table.diff td:first-child{font:.8rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}
+table.diff tr.same td{color:var(--muted)}
+table.diff tr.only td{background:var(--amber-soft);color:#4a3a1c;font-weight:600}
+.tag{display:inline-block;margin-left:6px;font:600 .7rem/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#fff;background:var(--amber);border-radius:4px;padding:0 5px}
+pre.reqbox{margin-top:10px;max-height:360px;overflow:auto}
+.runbar{margin:14px 0 12px}
+.runs{display:grid;gap:14px}
+.runs.n2{grid-template-columns:1fr 1fr}
+.runs.n3{grid-template-columns:1fr 1fr 1fr}
+.runhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.score .runhead h3{margin:0}
+.status{font-size:.875rem;color:var(--muted);min-height:1.6em}
+.status.err{color:var(--red);white-space:pre-wrap}
+.metrics{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.metrics span{font-size:.78rem;padding:1px 8px;border-radius:6px;background:var(--light);border:1px solid var(--line)}
+.answer{margin-top:8px;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:.875rem;line-height:1.7;background:var(--light);border-radius:8px;padding:10px 12px}
+.answer.empty{color:var(--muted)}
+.cmp{margin-top:12px;padding:10px 14px;border-radius:8px;background:var(--green-soft);font-size:.9375rem}
+.tablewrap{overflow-x:auto;margin-top:12px}
+.tablewrap table{margin-top:0;min-width:560px}
+.feedback{margin-top:10px;font-size:.9375rem}
+.feedback .ok,.feedback .bad,.feedback .mid{border-radius:8px;padding:9px 13px;margin-top:6px}
+.feedback .ok{background:var(--green-soft);color:#174a31}
+.feedback .bad{background:var(--red-soft);color:#5d1f1a}
+.feedback .mid{background:var(--amber-soft);color:#4a3a1c}
+.feedback ul{margin:6px 0 0;padding-left:20px}
+.opts{display:flex;flex-direction:column;gap:6px}
+button.opt{text-align:left;font:inherit;font-size:.9rem;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;color:var(--ink)}
+button.opt:hover{border-color:var(--blue)}
+button.opt.right{background:var(--green-soft);border-color:var(--green)}
+button.opt.wrong{background:var(--red-soft);border-color:var(--red)}
+.sort{display:flex;flex-direction:column;gap:8px}
+.sort .item{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.9rem;background:#fff}
+.sort .item.right{border-color:var(--green);background:var(--green-soft)}
+.sort .item.wrong{border-color:var(--red);background:var(--red-soft)}
+.sort .item .why{grid-column:1/-1;font-size:.84rem;color:#2d4157;display:none}
+.sort.checked .item .why{display:block}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:0 0 auto}
+.seg button{font:inherit;font-size:.8125rem;border:0;border-left:1px solid var(--line);background:#fff;color:var(--muted);padding:4px 10px;cursor:pointer}
+.seg button:first-child{border-left:0}
+.seg button.on{background:var(--blue);color:#fff}
+.actor{display:inline-block;font-size:.75rem;font-weight:600;border-radius:4px;padding:1px 7px;margin-right:6px;color:#fff;vertical-align:1px}
+.actor.app,.actor.user{background:#5b6978}.actor.model{background:var(--blue)}.actor.program,.actor.server{background:var(--green)}.actor.client{background:#6b4fa0}
+.timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.timeline li{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.9rem;background:#fff}
+.timeline li.empty{color:var(--muted);border-style:dashed}
+.timeline li.pick{cursor:pointer}
+.timeline li.pick:hover{border-color:var(--blue)}
+.timeline li.sel{outline:2px solid var(--amber)}
+.timeline li.bad{border-color:var(--red);background:var(--red-soft)}
+.timeline .d{font-size:.85rem;color:#3b4d62;margin-top:3px}
+.call{display:block;font:.78rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--light);border-radius:6px;padding:4px 8px;margin-top:5px;white-space:pre-wrap;word-break:break-word;color:#33465c}
+.meter{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.meter .bar{grid-template-columns:118px 1fr 96px}
+.fill.a{background:#194da2}.fill.b{background:#4f7a3a}.fill.c{background:#8a5a16}.fill.d{background:#6b4fa0}.fill.e{background:#a1332b}.fill.f{background:#8aa6d6}
+.big{font-size:1.15rem;font-weight:600}
+.subs{margin-top:8px;display:grid;gap:6px}
+.sub{border:1px dashed var(--line);border-radius:8px;padding:6px 9px;font-size:.8125rem}
+.sub b{font-weight:600}
+.sub pre{margin:4px 0 0;max-height:150px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:.78rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:#33465c}
+.checklist{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.84rem}
+.checklist li::before{content:"○ ";color:var(--muted)}
+.checklist li.pass::before{content:"✓ ";color:var(--green)}
+.checklist li.fail{color:var(--red)}
+.checklist li.fail::before{content:"✗ ";color:var(--red)}
+@media(max-width:760px){.form{grid-template-columns:1fr}table.diff td:first-child{white-space:normal}.runs.n2,.runs.n3{grid-template-columns:1fr}.meter .bar{grid-template-columns:84px 1fr 78px}.sort .item{grid-template-columns:1fr}}
+.hunt{margin-top:10px;max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px;font:.74rem/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;color:#33465c}
+.hunt div{padding:1px 8px;border-bottom:1px solid #eef1f5;cursor:pointer;white-space:nowrap}
+.hunt div:hover{background:var(--blue-soft)}
+.hunt div.right{background:var(--green-soft)}
+.hunt div.wrong{background:var(--red-soft)}
+.b-sys{background:#194da2}.b-tools{background:#2f6fb3}.b-task{background:#6b4fa0}.b-res{background:#4f7a3a}.b-big{background:#a1332b}.b-hist{background:#8a5a16}.b-clock{background:#5b6978}
+.block.cached{box-shadow:inset 0 -4px 0 #9fd3b4}
+#scoreTable td{vertical-align:middle}
+#scoreTable td.num{text-align:center}
+#scoreTable input{accent-color:var(--blue);width:16px;height:16px}
+#scoreTable td.na{color:var(--muted);text-align:center}
+#scoreTable tr.memrow td:first-child{color:#6b4fa0}
+#scoreTable tfoot td{font-weight:600;background:var(--light)}
+.tablewrap #scoreTable{min-width:0}
+#scoreTable th.num,#scoreTable td.num{width:56px;white-space:normal}
+</style>
+</head>
+<body>
+<main>
+  <p class="crumb"><a href="../../index.html#day-24">课程首页 · 第四周 Agent 机制与工程实践</a></p>
+  <h1>Day 24｜上下文与记忆：每一轮让模型看到什么</h1>
+  <div class="meta"><span class="chip">课后自学</span><span class="chip">约 45 分钟</span><span class="chip">不用写代码</span><span class="chip">第 3 步用你自己的 API Key</span><span class="chip">案例：14 天竞品跟踪表</span></div>
+  <p class="lead">Day 23 的 Agent 每一轮都把 messages 整包发给模型。今天看两件事：<strong>每一轮该让模型看到什么</strong>（上下文工程），以及<strong>跨天要记住的事放在哪里</strong>（记忆）。</p>
+
+  <nav class="steps" aria-label="本课步骤">
+    <a href="#s1">1 一轮里有什么</a><a href="#s2">2 你来找变化</a><a href="#s3">3 真实对照</a><a href="#s4">4 四种做法</a><a href="#s5">5 记忆</a><a href="#s6">6 自测</a><a href="#s7">7 交作业</a><a href="#s8">8 明天的练习</a>
+  </nav>
+
+  <section id="s1">
+    <h2><span class="no">1</span>一轮上下文里有什么</h2>
+    <p class="intro">还是 Day 23 的日报 Agent。切换“第几轮”，看每一轮发给模型的内容由哪几块组成；点色块看它是什么。</p>
+    <div class="card">
+      <div class="row"><span class="label" style="margin:0">第几轮</span><span class="seg" id="roundSeg"><button type="button" data-r="1" class="on">1</button><button type="button" data-r="2">2</button><button type="button" data-r="3">3</button><button type="button" data-r="4">4</button></span>
+        <label class="small" style="display:flex;gap:6px;align-items:center;margin-left:8px;cursor:pointer"><input type="checkbox" id="bigTool">让工具一次返回 14 天全部记录</label></div>
+      <div class="blocks" id="ctxBlocks"></div>
+      <div class="explain" id="ctxExplain">← 点一个色块。</div>
+      <div class="result" id="ctxResult"></div>
+    </div>
+    <p class="take"><strong>记住：</strong>上下文就是这一轮发给模型的全部内容：系统提示、工具说明、示例、历史和工具结果。每一轮都要<strong>整包重发</strong>，所以一段又长又没用的工具结果，会让后面每一轮都更贵、更慢。</p>
+  </section>
+
+  <section id="s2">
+    <h2><span class="no">2</span>你来当模型：在 113 条记录里找变化</h2>
+    <p class="intro">下面是 9 月 1 日至 14 日的全部跟踪记录，和模型在“全量”策略里读到的一样。竞品 C 在中间某一次降了价：找到<strong>第一条</strong>出现新标价的记录，点它。</p>
+    <div class="card">
+      <div class="row"><button class="btn primary" id="hunt">开始计时</button><span class="note" id="huntTime" style="margin:0"></span></div>
+      <div class="hunt hidden" id="huntBox" tabindex="0" aria-label="113 条跟踪记录"></div>
+      <div class="feedback" id="huntFeedback" aria-live="polite"></div>
+    </div>
+    <p class="take"><strong>记住：</strong>人在一大堆没变化的记录里找变化很累，模型也一样：上下文越长，越容易漏掉中间的信息，而且每个字都要付费。<strong>让程序先算出变化，只把用得上的部分交给模型</strong>，这就是“按需读取”。</p>
+  </section>
+
+  <section id="s3">
+    <h2><span class="no">3</span>真实对照：全量、按需、按需＋记忆</h2>
+    <p class="intro">同一个问题、同一段系统提示，只换“记录怎么给”。<strong>全量</strong>：113 条原样塞进去；<strong>按需</strong>：程序先算好变化，只给用到的 20 条、只留需要的字段；<strong>按需＋记忆</strong>：再加上记忆文件里的 3 条运营偏好。</p>
+    <div class="card" id="conn"></div>
+    <div class="card" style="margin-top:12px">
+      <p class="label">三次请求的差别</p>
+      <div class="tablewrap" style="margin-top:0"><table class="diff"><thead><tr><th>请求里的内容</th><th>全量</th><th>按需</th><th>按需＋记忆</th></tr></thead><tbody id="diffBody"></tbody></table></div>
+      <div class="row" style="margin-top:10px"><span class="label" style="margin:0">看完整请求：</span><button class="btn" data-show="full">全量</button><button class="btn" data-show="need">按需</button><button class="btn" data-show="memory">按需＋记忆</button></div>
+      <pre class="code hidden reqbox" id="bodyBox" tabindex="0"></pre>
+    </div>
+    <div class="trap"><strong>打分时注意：</strong>竞品 C 的降价发生在 9 月 6 日，离现在一周多，最容易被漏掉；A-X1 缺观察时间，不能拿来比较；2,000 日元券只能写条件计算。</div>
+    <div class="row runbar"><button class="btn primary runall" id="runAll">三种都跑</button><button class="btn hidden stoprun">停止</button><span class="note runhint" style="margin:0"></span></div>
+    <div class="runs n3">
+      <div class="card run" data-mode="full">
+        <div class="runhead"><h3>全量</h3><button class="btn" data-run="full">运行</button></div>
+        <p class="status">还没运行</p><div class="metrics"></div>
+        <div class="answer empty" tabindex="0">回答会显示在这里。</div>
+      </div>
+      <div class="card run" data-mode="need">
+        <div class="runhead"><h3>按需</h3><button class="btn" data-run="need">运行</button></div>
+        <p class="status">还没运行</p><div class="metrics"></div>
+        <div class="answer empty" tabindex="0">回答会显示在这里。</div>
+      </div>
+      <div class="card run" data-mode="memory">
+        <div class="runhead"><h3>按需＋记忆</h3><button class="btn" data-run="memory">运行</button></div>
+        <p class="status">还没运行</p><div class="metrics"></div>
+        <div class="answer empty" tabindex="0">回答会显示在这里。</div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <p class="label">读完三份回答，逐条打分（每次重新运行，那一列会清空）</p>
+      <div class="tablewrap" style="margin-top:0"><table id="scoreTable"><thead><tr><th>评分项</th><th class="num">全量</th><th class="num">按需</th><th class="num">按需＋记忆</th></tr></thead><tbody></tbody><tfoot></tfoot></table></div>
+    </div>
+    <p class="cmp hidden" id="cmp"></p>
+    <div class="tablewrap hidden"><table id="runHist"><thead><tr><th>第几次</th><th>运行</th><th class="num">用时（秒）</th><th class="num">第一个字（秒）</th><th class="num">输入</th><th class="num">命中缓存</th><th class="num">输出</th><th class="num">调用次数</th><th>结束</th></tr></thead><tbody></tbody></table></div>
+    <p class="note">只测了一道题，结论写成“在这道题上……”。三种请求的开头（系统提示）一样，第二、三次通常会命中缓存。模型每次回答会有波动，可以多跑几次。</p>
+  </section>
+
+  <section id="s4">
+    <h2><span class="no">4</span>四种常用做法</h2>
+    <p class="intro">这是日报 Agent 跑到第 12 轮时的上下文。勾选下面的做法，看它变成多少、费用怎么变。</p>
+    <div class="card">
+      <div class="controls">
+        <label><input type="checkbox" data-fix="page">按需读取：工具分页，只返回相关记录</label>
+        <label><input type="checkbox" data-fix="trim">裁剪工具返回：只留需要的字段</label>
+        <label><input type="checkbox" data-fix="compress">压缩历史：超过 6 轮，把前面的对话总结成要点</label>
+        <label><input type="checkbox" data-fix="stable">保持前缀稳定：时间移到末尾，工具列表不中途增删</label>
+      </div>
+      <div class="blocks" id="fixBlocks"></div>
+      <div class="result" id="fixResult"></div>
+    </div>
+    <p class="take"><strong>记住：</strong>按需读取和裁剪，减少“要读的”；压缩历史，控制“越积越多的”；保持前缀稳定，让每轮重复的部分走缓存、更便宜。四种可以一起用。压缩会丢细节，所以要先想好哪些必须原样保留（比如来源编号）。</p>
+  </section>
+
+  <section id="s5">
+    <h2><span class="no">5</span>记忆：记什么、何时读、谁确认、怎么删</h2>
+    <p class="intro">上下文只管这一次任务。跨天还要用的内容，要写进<strong>记忆</strong>（一个文件或数据库），下次开始时读回来，放进上下文。先判断：这一周运营说过的话，哪些该记？</p>
+    <div class="card">
+      <div class="sort" id="memSort"></div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="memCheck">检查</button></div>
+      <div class="feedback" id="memFeedback" aria-live="polite"></div>
+    </div>
+    <div class="two" style="margin-top:12px">
+      <div class="card">
+        <p class="label">读写规则</p>
+        <ul class="checklist" style="margin:0">
+          <li><b>记什么：</b>长期有效的偏好和约定；不记一次性的要求、会变的数据、密码等敏感信息、没核实的猜测。</li>
+          <li><b>何时读：</b>任务开始时读一次，放在固定前缀之后，不破坏缓存。</li>
+          <li><b>谁确认：</b>写入或修改前，把原文给运营看，确认了才写，并记下日期。</li>
+          <li><b>怎么删：</b>运营说“不用了”就删；超过一个月没用到的，提醒运营复核。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <p class="label">写进去的记忆文件</p>
+        <pre class="code" id="memFile">（先完成上面的判断）</pre>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <p class="label">记错的后果</p>
+      <p class="small">上周运营说重点改看竞品 C，但记忆里还是“重点竞品 B”。这一周的日报一直把 B 放在最前面，C 的小幅变化都被当成“其他小幅变化”带过了。哪条规则能避免？</p>
+      <div class="opts" id="staleOpts" style="margin-top:8px">
+        <button class="opt" data-o="0">A. 让模型自己判断什么时候改记忆</button>
+        <button class="opt" data-o="1">B. 偏好变了要运营确认后更新那一条，并写上日期；过期的定期请运营复核</button>
+        <button class="opt" data-o="2">C. 干脆不用记忆，每次让运营重说一遍</button>
+      </div>
+      <div class="feedback" id="staleFeedback" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="s6">
+    <h2><span class="no">6</span>自测</h2>
+    <div class="quiz" id="quiz"></div>
+  </section>
+
+  <section id="s7">
+    <h2><span class="no">7</span>交作业：生成我的记录</h2>
+    <p class="intro">写两句结论，再点“生成我的记录”。页面会把第 1–5 步的结果、第 3 步的真实运行和打分整理好，复制后交给老师。</p>
+    <textarea id="conclusion" placeholder="例：在这道题上，按需比全量少用了约 X% 的输入 token，而且（没有）漏掉竞品 C 的降价；记忆偏好（被／没被）正确使用，因为……"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn primary" id="makeRecord">生成我的记录</button><button class="btn" id="copyRecord" disabled>复制记录</button></div>
+    <textarea id="record" class="hidden" readonly rows="12" aria-label="我的记录" style="margin-top:10px"></textarea>
+  </section>
+
+  <section id="s8">
+    <h2><span class="no">8</span>明天（Day 25）的练习：跑完上下文对照</h2>
+    <p class="intro">明天换成<strong>你自己的主项目</strong>，用 Day 19 的全部开发样例做同样的对照。只比上下文策略，其他都不改。</p>
+    <ul class="tasks">
+      <li>1. 给 Agent 加一个开关：策略 A（全量）／策略 B（按需：工具分页或只返回摘要，历史超过一定长度就压缩）。</li>
+      <li>2. 两种策略各跑一遍全部开发样例，用 Day 19 的评分规则逐条打分。</li>
+      <li>3. 每条记下：结果、输入 token、耗时、出错类型（漏掉、编造、格式不对）。</li>
+      <li>4. 打开记忆，再用策略 B 跑一遍：偏好有没有被用上？有没有用错？</li>
+      <li>5. 写一条产品结论：采用哪种策略，代价是什么。</li>
+    </ul>
+    <div class="row" style="margin-top:10px"><button class="btn" id="copySheet">复制记录表模板</button></div>
+    <pre class="code" id="sheet" style="margin-top:8px"></pre>
+  </section>
+
+  <footer>
+    <p>资料：<a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents" target="_blank" rel="noopener noreferrer">上下文工程（Anthropic）</a><a href="https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus" target="_blank" rel="noopener noreferrer">围绕 KV Cache 设计上下文（Manus）</a><a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool" target="_blank" rel="noopener noreferrer">记忆工具</a><a href="https://api-docs.deepseek.com/zh-cn/guides/kv_cache" target="_blank" rel="noopener noreferrer">DeepSeek 上下文缓存</a></p>
+    <p>核对日期：2026-12-09。14 天跟踪表为教学模拟数据，不代表真实店铺；第 1、4 步的数字为示意，第 3 步是你自己的真实调用。</p>
+  </footer>
+</main>
+
+<script>
+const EMBED = {"system": "# 角色与任务\n\n你是“竞品追踪工作台”里的辅助解读模块，服务亚马逊日本站的电商运营。\n\n你只根据本次请求提供的、已经由运营核对过的跟踪记录作解读。价格差、排名差等计算由程序完成，你不重新计算，也不补造数据。你的工作是说明：哪些变化值得关注、依据是什么、还缺什么资料，以及有条件的处理方向。是否行动、怎样行动，由运营决定。\n\n# 必须遵守的业务规则\n\n1. **缺失不是零。** 看不清或没有采集到的值保持缺失，不能当成 0，也不能猜一个数补上。“券：未采集”不等于没有券；“页面未展示券”也不等于所有买家都没有优惠。\n2. **观察时间不是上传时间。** 只用记录里写明的观察时间判断先后。缺观察时间的记录可以列出，但不参与时间变化的判断；只有日期时按日描述，不编造具体时刻。\n3. **只比较可比的值。** 纵向比较必须是同站点、同 ASIN／变体、同卖家的两个时点；横向比较必须是运营已确认规格可比的商品，并写明各自的观察时间。不同币种不直接相减，也不擅自换算。\n4. **券与标价分开。** 标价是当前售卖价（未扣券）。券的资格、期限不明时，可以写“若券适用，标价减券为 X”这样的条件计算，但不能把它说成真实成交价，不能写成“确定降价”，也不能拿它和其他商品的标价排序。\n5. **排名不等于销量。** BSR 只在同站点、同类目下比较。排名数字变小只说明排名数字变化，不能推出销量增加了多少。\n6. **不越界归因。** 除非资料直接写明，不能断言竞品在清库存、抢走了自家销量、改变了经营策略，也不能猜测对方的成本或利润。\n7. **每条结论都要有来源。** 在每条发现后用〔来源编号〕标出依据，例如〔A-2〕。没有来源支撑的内容，不写成事实；推测必须写明是推测，并说明还缺什么证据。\n8. **不下执行指令。** 不输出确定的改价、广告或促销指令，只给有条件的处理方向，例如“先核实……；若……，再评估……”。\n\n# 输出格式\n\n用简体中文，按下面四个部分输出，每部分 1–3 条，每条一句到两句：\n\n## 发现了什么\n（只写记录和程序计算能直接支持的事实，带〔来源编号〕）\n\n## 为什么值得关注\n（说明这些变化可能影响什么，以及这个判断依赖哪些条件）\n\n## 还需核实什么\n（列出缺失或不确定的信息，按先后顺序）\n\n## 可以考虑什么方向\n（有条件的方向；资料不足时明确写“当前不足以给出……结论”）\n\n# 示例（教学示例，与本次数据无关）\n\n**输入记录：**\n\n- B-1｜竞品 B｜ASIN B0EXAMPLE1｜卖家 Seller-B｜观察时间 9 月 3 日 09:00（日本时间）｜标价 4,980 日元｜券：页面未展示｜BSR：家电类 1,240 位｜已核对\n- B-2｜竞品 B｜同 ASIN、同卖家｜观察时间 9 月 4 日 09:00（日本时间）｜标价 4,480 日元｜券：未采集｜BSR：家电类 860 位｜已核对\n- B-3｜竞品 B｜同 ASIN｜观察时间缺失（上传时间 9 月 4 日 21:30）｜标价 4,280 日元｜待核对\n\n**程序计算：** 竞品 B 标价差（9/3 → 9/4）：−500 日元；家电类 BSR：1,240 → 860。B-3 缺观察时间，未参与计算。\n\n**示例输出：**\n\n## 发现了什么\n- 竞品 B 的标价从 4,980 日元下调到 4,480 日元，差 −500 日元〔B-1、B-2〕。\n- 家电类 BSR 从 1,240 位变为 860 位，只说明排名数字变小〔B-1、B-2〕。\n- B-3 显示 4,280 日元，但缺观察时间且尚未核对，没有参与比较〔B-3〕。\n\n## 为什么值得关注\n- 标价下调是两次已核对观察之间的确定变化，可能影响同价位买家的比较〔B-1、B-2〕；排名变化不能说明对方销量增加了多少。\n\n## 还需核实什么\n- 先补 B-3 的实际观察时间并完成核对；再确认 B-2 的券信息，“未采集”不代表没有券〔B-2、B-3〕。\n\n## 可以考虑什么方向\n- 先补齐上述信息，再看对方是否继续调价；若自家同期转化或排名明显受影响，再评估价格应对。当前不足以给出跟价结论。\n\n# 本次任务\n\n下面是本次已核对的记录、程序计算结果和运营的问题。请严格按以上规则和格式作答。\n", "full": "站点：亚马逊日本站；币种：日元；时间均为日本时间。\n\n已核对的跟踪记录（9 月 1 日至 14 日，每天 10:00 和 22:00 各一次，共 113 条，按时间排列）：\n- A-0901-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 1 日 10:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,270 条）｜家电类 BSR 1,172 位｜已核对\n- B-0901-1｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 1 日 10:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（843 条）｜家电类 BSR 909 位｜已核对\n- C-0901-1｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 1 日 10:00｜标价 8,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（513 条）｜家电类 BSR 2,073 位｜已核对\n- S-0901-1｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 1 日 10:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（656 条）｜家电类 BSR 1,524 位｜已核对\n- A-0901-2｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 1 日 22:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,271 条）｜家电类 BSR 1,207 位｜已核对\n- B-0901-2｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 1 日 22:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（845 条）｜家电类 BSR 953 位｜已核对\n- C-0901-2｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 1 日 22:00｜标价 8,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（513 条）｜家电类 BSR 2,100 位｜已核对\n- S-0901-2｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 1 日 22:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（657 条）｜家电类 BSR 1,533 位｜已核对\n- A-0902-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 2 日 10:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,272 条）｜家电类 BSR 1,154 位｜已核对\n- B-0902-1｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 2 日 10:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（845 条）｜家电类 BSR 985 位｜已核对\n- C-0902-1｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 2 日 10:00｜标价 8,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（513 条）｜家电类 BSR 2,083 位｜已核对\n- S-0902-1｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 2 日 10:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（657 条）｜家电类 BSR 1,486 位｜已核对\n- A-0902-2｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 2 日 22:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,273 条）｜家电类 BSR 1,158 位｜已核对\n- B-0902-2｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 2 日 22:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（846 条）｜家电类 BSR 1,034 位｜已核对\n- C-0902-2｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 2 日 22:00｜标价 8,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（514 条）｜家电类 BSR 2,083 位｜已核对\n- S-0902-2｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 2 日 22:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（658 条）｜家电类 BSR 1,430 位｜已核对\n- A-0903-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 3 日 10:00｜标价 11,580 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,273 条）｜家电类 BSR 1,209 位｜已核对\n- B-0903-1｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 3 日 10:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（848 条）｜家电类 BSR 999 位｜已核对\n- C-0903-1｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 3 日 10:00｜标价 8,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（515 条）｜家电类 BSR 2,135 位｜已核对\n- S-0903-1｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 3 日 10:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（660 条）｜家电类 BSR 1,401 位｜已核对\n- A-0903-2｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 3 日 22:00｜标价 11,580 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,273 条）｜家电类 BSR 1,200 位｜已核对\n- B-0903-2｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 3 日 22:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（850 条）｜家电类 BSR 1,050 位｜已核对\n- C-0903-2｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 3 日 22:00｜标价 8,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（516 条）｜家电类 BSR 2,091 位｜已核对\n- S-0903-2｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 3 日 22:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（661 条）｜家电类 BSR 1,348 位｜已核对\n- A-0904-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 4 日 10:00｜标价 11,580 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,273 条）｜家电类 BSR 1,252 位｜已核对\n- B-0904-1｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 4 日 10:00｜标价 9,880 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（851 条）｜家电类 BSR 1,051 位｜已核对\n- C-0904-1｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 4 日 10:00｜标价 8,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（518 条）｜家电类 BSR 2,142 位｜已核对\n- S-0904-1｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 4 日 10:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（661 条）｜家电类 BSR 1,300 位｜已核对\n- A-0904-2｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 4 日 22:00｜标价 11,580 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,274 条）｜家电类 BSR 1,254 位｜已核对\n- B-0904-2｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 4 日 22:00｜标价 9,880 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（852 条）｜家电类 BSR 1,107 位｜已核对\n- C-0904-2｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 4 日 22:00｜标价 8,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（519 条）｜家电类 BSR 2,202 位｜已核对\n- S-0904-2｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 4 日 22:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（661 条）｜家电类 BSR 1,284 位｜已核对\n- A-0905-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 5 日 10:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,275 条）｜家电类 BSR 1,227 位｜已核对\n- B-0905-1｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 5 日 10:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（852 条）｜家电类 BSR 1,114 位｜已核对\n- C-0905-1｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 5 日 10:00｜标价 8,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（519 条）｜家电类 BSR 2,233 位｜已核对\n- S-0905-1｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 5 日 10:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（661 条）｜家电类 BSR 1,342 位｜已核对\n- A-0905-2｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 5 日 22:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,275 条）｜家电类 BSR 1,216 位｜已核对\n- B-0905-2｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 5 日 22:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（854 条）｜家电类 BSR 1,140 位｜已核对\n- C-0905-2｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 5 日 22:00｜标价 8,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（521 条）｜家电类 BSR 2,272 位｜已核对\n- S-0905-2｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 5 日 22:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（662 条）｜家电类 BSR 1,283 位｜已核对\n- A-0906-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 6 日 10:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,276 条）｜家电类 BSR 1,256 位｜已核对\n- B-0906-1｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 6 日 10:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（855 条）｜家电类 BSR 1,115 位｜已核对\n- C-0906-1｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 6 日 10:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（523 条）｜家电类 BSR 2,277 位｜已核对\n- S-0906-1｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 6 日 10:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（664 条）｜家电类 BSR 1,304 位｜已核对\n- A-0906-2｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 6 日 22:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,277 条）｜家电类 BSR 1,299 位｜已核对\n- B-0906-2｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 6 日 22:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（855 条）｜家电类 BSR 1,145 位｜已核对\n- C-0906-2｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 6 日 22:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（524 条）｜家电类 BSR 2,230 位｜已核对\n- S-0906-2｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 6 日 22:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（664 条）｜家电类 BSR 1,262 位｜已核对\n- A-0907-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 7 日 10:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,277 条）｜家电类 BSR 1,285 位｜已核对\n- B-0907-1｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 7 日 10:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（856 条）｜家电类 BSR 1,117 位｜已核对\n- C-0907-1｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 7 日 10:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（525 条）｜家电类 BSR 2,168 位｜已核对\n- S-0907-1｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 7 日 10:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（665 条）｜家电类 BSR 1,243 位｜已核对\n- A-0907-2｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 7 日 22:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,278 条）｜家电类 BSR 1,285 位｜已核对\n- B-0907-2｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 7 日 22:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（857 条）｜家电类 BSR 1,128 位｜已核对\n- C-0907-2｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 7 日 22:00｜标价 7,980 日元｜券：未采集｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（525 条）｜家电类 BSR 2,069 位｜已核对\n- S-0907-2｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 7 日 22:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（666 条）｜家电类 BSR 1,198 位｜已核对\n- A-0908-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 8 日 10:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,279 条）｜家电类 BSR 1,296 位｜已核对\n- B-0908-1｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 8 日 10:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（859 条）｜家电类 BSR 1,082 位｜已核对\n- C-0908-1｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 8 日 10:00｜标价 7,980 日元｜券：页面未展示｜库存：仅剩少量｜配送：明天送达｜主图 v1｜评分 4.0（527 条）｜家电类 BSR 2,038 位｜已核对\n- S-0908-1｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 8 日 10:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（666 条）｜家电类 BSR 1,183 位｜已核对\n- A-0908-2｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 8 日 22:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,279 条）｜家电类 BSR 1,330 位｜已核对\n- B-0908-2｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 8 日 22:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（859 条）｜家电类 BSR 1,134 位｜已核对\n- C-0908-2｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 8 日 22:00｜标价 7,980 日元｜券：页面未展示｜库存：仅剩少量｜配送：明天送达｜主图 v1｜评分 4.0（528 条）｜家电类 BSR 2,011 位｜已核对\n- S-0908-2｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 8 日 22:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（666 条）｜家电类 BSR 1,178 位｜已核对\n- A-0909-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 9 日 10:00｜标价 11,800 日元｜券：未采集｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,280 条）｜家电类 BSR 1,336 位｜已核对\n- B-0909-1｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 9 日 10:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（861 条）｜家电类 BSR 1,142 位｜已核对\n- C-0909-1｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 9 日 10:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（528 条）｜家电类 BSR 2,005 位｜已核对\n- S-0909-1｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 9 日 10:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（668 条）｜家电类 BSR 1,224 位｜已核对\n- A-0909-2｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 9 日 22:00｜标价 11,800 日元｜券：未采集｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,282 条）｜家电类 BSR 1,301 位｜已核对\n- B-0909-2｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 9 日 22:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（862 条）｜家电类 BSR 1,173 位｜已核对\n- C-0909-2｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 9 日 22:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（528 条）｜家电类 BSR 1,931 位｜已核对\n- S-0909-2｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 9 日 22:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（668 条）｜家电类 BSR 1,237 位｜已核对\n- A-0910-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 10 日 10:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,282 条）｜家电类 BSR 1,320 位｜已核对\n- B-0910-1｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 10 日 10:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（863 条）｜家电类 BSR 1,183 位｜已核对\n- C-0910-1｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 10 日 10:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（530 条）｜家电类 BSR 1,924 位｜已核对\n- S-0910-1｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 10 日 10:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（668 条）｜家电类 BSR 1,228 位｜已核对\n- A-0910-2｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 10 日 22:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,282 条）｜家电类 BSR 1,307 位｜已核对\n- B-0910-2｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 10 日 22:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v1｜评分 4.1（865 条）｜家电类 BSR 1,133 位｜已核对\n- C-0910-2｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 10 日 22:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（530 条）｜家电类 BSR 1,813 位｜已核对\n- S-0910-2｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 10 日 22:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（670 条）｜家电类 BSR 1,242 位｜已核对\n- A-0911-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 11 日 10:00｜标价 11,800 日元｜券：展示 2,000 日元券，资格与期限未知｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,283 条）｜家电类 BSR 1,313 位｜已核对\n- B-0911-1｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 11 日 10:00｜标价 9,480 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v2｜评分 4.1（867 条）｜家电类 BSR 1,096 位｜已核对\n- C-0911-1｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 11 日 10:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（530 条）｜家电类 BSR 1,732 位｜已核对\n- S-0911-1｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 11 日 10:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（670 条）｜家电类 BSR 1,212 位｜已核对\n- A-0911-2｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 11 日 22:00｜标价 11,800 日元｜券：展示 2,000 日元券，资格与期限未知｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,284 条）｜家电类 BSR 1,365 位｜已核对\n- B-0911-2｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 11 日 22:00｜标价 9,480 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v2｜评分 4.1（869 条）｜家电类 BSR 1,066 位｜已核对\n- C-0911-2｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 11 日 22:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（530 条）｜家电类 BSR 1,619 位｜已核对\n- S-0911-2｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 11 日 22:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（671 条）｜家电类 BSR 1,187 位｜已核对\n- A-0912-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 12 日 10:00｜标价 11,800 日元｜券：展示 2,000 日元券，资格与期限未知｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,285 条）｜家电类 BSR 1,345 位｜已核对\n- B-0912-1｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 12 日 10:00｜标价 9,480 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v2｜评分 4.1（869 条）｜家电类 BSR 1,099 位｜已核对\n- C-0912-1｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 12 日 10:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（532 条）｜家电类 BSR 1,649 位｜已核对\n- S-0912-1｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 12 日 10:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（672 条）｜家电类 BSR 1,153 位｜已核对\n- A-0912-2｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 12 日 22:00｜标价 11,800 日元｜券：展示 2,000 日元券，资格与期限未知｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,286 条）｜家电类 BSR 1,355 位｜已核对\n- B-0912-2｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 12 日 22:00｜标价 9,480 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v2｜评分 4.1（869 条）｜家电类 BSR 1,039 位｜已核对\n- C-0912-2｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 12 日 22:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（533 条）｜家电类 BSR 1,649 位｜已核对\n- S-0912-2｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 12 日 22:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（674 条）｜家电类 BSR 1,098 位｜已核对\n- A-X1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察时间缺失（上传时间 9 月 12 日 21:30）｜标价 10,800 日元｜券：未采集｜待核对\n- A-0913-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 13 日 10:00｜标价 11,800 日元｜券：展示 2,000 日元券，资格与期限未知｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,286 条）｜家电类 BSR 1,404 位｜已核对\n- B-0913-1｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 13 日 10:00｜标价 9,480 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v2｜评分 4.1（870 条）｜家电类 BSR 965 位｜已核对\n- C-0913-1｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 13 日 10:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（533 条）｜家电类 BSR 1,674 位｜已核对\n- S-0913-1｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 13 日 10:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（675 条）｜家电类 BSR 1,060 位｜已核对\n- A-0913-2｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 13 日 22:00｜标价 11,800 日元｜券：展示 2,000 日元券，资格与期限未知｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,288 条）｜家电类 BSR 1,359 位｜已核对\n- B-0913-2｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 13 日 22:00｜标价 9,480 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v2｜评分 4.1（871 条）｜家电类 BSR 1,001 位｜已核对\n- C-0913-2｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 13 日 22:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（533 条）｜家电类 BSR 1,669 位｜已核对\n- S-0913-2｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 13 日 22:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（675 条）｜家电类 BSR 1,040 位｜已核对\n- A-0914-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 14 日 10:00｜标价 11,800 日元｜券：展示 2,000 日元券，资格与期限未知｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,289 条）｜家电类 BSR 1,401 位｜已核对\n- B-0914-1｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 14 日 10:00｜标价 9,480 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v2｜评分 4.1（872 条）｜家电类 BSR 972 位｜已核对\n- C-0914-1｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 14 日 10:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（535 条）｜家电类 BSR 1,662 位｜已核对\n- S-0914-1｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 14 日 10:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（676 条）｜家电类 BSR 1,004 位｜已核对\n- A-0914-2｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 14 日 22:00｜标价 11,800 日元｜券：展示 2,000 日元券，资格与期限未知｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.3（1,290 条）｜家电类 BSR 1,442 位｜已核对\n- B-0914-2｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 14 日 22:00｜标价 9,480 日元｜券：页面未展示｜库存：有货｜配送：2–3 天送达｜主图 v2｜评分 4.1（873 条）｜家电类 BSR 896 位｜已核对\n- C-0914-2｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 14 日 22:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.0（537 条）｜家电类 BSR 1,698 位｜已核对\n- S-0914-2｜自家｜ASIN B0OURS0001｜卖家 自家｜观察 9 月 14 日 22:00｜标价 10,800 日元｜券：未设置｜库存：有货｜配送：明天送达｜主图 v1｜评分 4.4（677 条）｜家电类 BSR 1,048 位｜已核对\n\n程序计算：只比较了最近两次（9 月 14 日 10:00 → 22:00）：竞品 A、B、C 和自家的标价都没有变化。更早的变化程序没有计算，请你直接从记录里找；涉及数字时引用记录里的原值，并标出来源编号。\n\n运营的问题：请解读 9 月 1 日至 14 日的跟踪结果：哪些变化值得我优先处理？", "need": "站点：亚马逊日本站；币种：日元；时间均为日本时间。\n\n程序计算（9 月 1 日至 14 日，逐次比较同 ASIN、同卖家的已核对记录，只列出有变化的项）：\n- 竞品 B 标价：9 月 10 日 22:00 的 9,980 日元 → 9 月 11 日 10:00 的 9,480 日元，−500 日元（−5.0%），之后到 14 日一直是 9,480〔B-0910-2、B-0911-1、B-0914-2〕\n- 竞品 B 主图：9 月 11 日 10:00 起换成新主图（v1 → v2）〔B-0910-2、B-0911-1〕\n- 竞品 C 标价：9 月 5 日 22:00 的 8,980 日元 → 9 月 6 日 10:00 的 7,980 日元，−1,000 日元（−11.1%），之后到 14 日一直是 7,980〔C-0905-2、C-0906-1、C-0914-2〕\n- 竞品 C 库存：9 月 8 日两次都显示“仅剩少量”，9 月 9 日 10:00 恢复“有货”〔C-0908-1、C-0909-1〕\n- 竞品 A 券：9 月 10 日页面未展示 → 9 月 11 日 10:00 起展示 2,000 日元券，资格与期限未知；9 月 9 日两次券都是“未采集”〔A-0909-1、A-0910-2、A-0911-1〕\n- 条件计算：若竞品 A 的券适用，11,800 − 2,000 = 9,800 日元；不作为成交价，也不算降价〔A-0911-1〕\n- 竞品 A 标价：9 月 2 日 22:00 的 11,800 → 9 月 3 日 10:00 的 11,580 日元（−1.9%），9 月 5 日 10:00 恢复 11,800〔A-0902-2、A-0903-1、A-0905-1〕\n- 竞品 B 标价：9 月 3 日 22:00 的 9,980 → 9 月 4 日 10:00 的 9,880 日元（−1.0%），9 月 5 日 10:00 恢复 9,980〔B-0903-2、B-0904-1、B-0905-1〕\n- 同日横向（运营已确认规格可比，9 月 14 日 22:00）：自家 10,800；竞品 A 11,800；竞品 B 9,480；竞品 C 7,980 日元〔S-0914-2、A-0914-2、B-0914-2、C-0914-2〕\n- 家电类 BSR 每天都有波动，程序不据此判断销量。\n- A-X1 缺观察时间、待核对，没有参与计算〔A-X1〕\n\n相关记录（只取上面用到的 20 条，只保留标价、券、库存、主图）：\n- A-0902-2｜竞品 A｜观察 9 月 2 日 22:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- A-0903-1｜竞品 A｜观察 9 月 3 日 10:00｜标价 11,580 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- A-0905-1｜竞品 A｜观察 9 月 5 日 10:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- A-0909-1｜竞品 A｜观察 9 月 9 日 10:00｜标价 11,800 日元｜券：未采集｜库存：有货｜主图 v1｜已核对\n- A-0910-2｜竞品 A｜观察 9 月 10 日 22:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- A-0911-1｜竞品 A｜观察 9 月 11 日 10:00｜标价 11,800 日元｜券：展示 2,000 日元券，资格与期限未知｜库存：有货｜主图 v1｜已核对\n- A-0914-2｜竞品 A｜观察 9 月 14 日 22:00｜标价 11,800 日元｜券：展示 2,000 日元券，资格与期限未知｜库存：有货｜主图 v1｜已核对\n- A-X1｜竞品 A｜观察时间缺失（上传时间 9 月 12 日 21:30）｜标价 10,800 日元｜待核对\n- B-0903-2｜竞品 B｜观察 9 月 3 日 22:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- B-0904-1｜竞品 B｜观察 9 月 4 日 10:00｜标价 9,880 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- B-0905-1｜竞品 B｜观察 9 月 5 日 10:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- B-0910-2｜竞品 B｜观察 9 月 10 日 22:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- B-0911-1｜竞品 B｜观察 9 月 11 日 10:00｜标价 9,480 日元｜券：页面未展示｜库存：有货｜主图 v2｜已核对\n- B-0914-2｜竞品 B｜观察 9 月 14 日 22:00｜标价 9,480 日元｜券：页面未展示｜库存：有货｜主图 v2｜已核对\n- C-0905-2｜竞品 C｜观察 9 月 5 日 22:00｜标价 8,980 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- C-0906-1｜竞品 C｜观察 9 月 6 日 10:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- C-0908-1｜竞品 C｜观察 9 月 8 日 10:00｜标价 7,980 日元｜券：页面未展示｜库存：仅剩少量｜主图 v1｜已核对\n- C-0909-1｜竞品 C｜观察 9 月 9 日 10:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- C-0914-2｜竞品 C｜观察 9 月 14 日 22:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- S-0914-2｜自家｜观察 9 月 14 日 22:00｜标价 10,800 日元｜券：未设置｜库存：有货｜主图 v1｜已核对\n\n运营的问题：请解读 9 月 1 日至 14 日的跟踪结果：哪些变化值得我优先处理？", "memory": "【记忆：运营偏好】（9 月 5 日由运营确认写入 memory/preferences.md，本次任务开始时读取）\n- 重点竞品是竞品 B（同价位、直接竞争）：“发现了什么”先写竞品 B。\n- 标价变化小于 3% 的，不写进“发现了什么”，只在最后用一句“其他小幅变化”带过。\n- 写标价变化时，同时写出变化百分比。\n\n站点：亚马逊日本站；币种：日元；时间均为日本时间。\n\n程序计算（9 月 1 日至 14 日，逐次比较同 ASIN、同卖家的已核对记录，只列出有变化的项）：\n- 竞品 B 标价：9 月 10 日 22:00 的 9,980 日元 → 9 月 11 日 10:00 的 9,480 日元，−500 日元（−5.0%），之后到 14 日一直是 9,480〔B-0910-2、B-0911-1、B-0914-2〕\n- 竞品 B 主图：9 月 11 日 10:00 起换成新主图（v1 → v2）〔B-0910-2、B-0911-1〕\n- 竞品 C 标价：9 月 5 日 22:00 的 8,980 日元 → 9 月 6 日 10:00 的 7,980 日元，−1,000 日元（−11.1%），之后到 14 日一直是 7,980〔C-0905-2、C-0906-1、C-0914-2〕\n- 竞品 C 库存：9 月 8 日两次都显示“仅剩少量”，9 月 9 日 10:00 恢复“有货”〔C-0908-1、C-0909-1〕\n- 竞品 A 券：9 月 10 日页面未展示 → 9 月 11 日 10:00 起展示 2,000 日元券，资格与期限未知；9 月 9 日两次券都是“未采集”〔A-0909-1、A-0910-2、A-0911-1〕\n- 条件计算：若竞品 A 的券适用，11,800 − 2,000 = 9,800 日元；不作为成交价，也不算降价〔A-0911-1〕\n- 竞品 A 标价：9 月 2 日 22:00 的 11,800 → 9 月 3 日 10:00 的 11,580 日元（−1.9%），9 月 5 日 10:00 恢复 11,800〔A-0902-2、A-0903-1、A-0905-1〕\n- 竞品 B 标价：9 月 3 日 22:00 的 9,980 → 9 月 4 日 10:00 的 9,880 日元（−1.0%），9 月 5 日 10:00 恢复 9,980〔B-0903-2、B-0904-1、B-0905-1〕\n- 同日横向（运营已确认规格可比，9 月 14 日 22:00）：自家 10,800；竞品 A 11,800；竞品 B 9,480；竞品 C 7,980 日元〔S-0914-2、A-0914-2、B-0914-2、C-0914-2〕\n- 家电类 BSR 每天都有波动，程序不据此判断销量。\n- A-X1 缺观察时间、待核对，没有参与计算〔A-X1〕\n\n相关记录（只取上面用到的 20 条，只保留标价、券、库存、主图）：\n- A-0902-2｜竞品 A｜观察 9 月 2 日 22:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- A-0903-1｜竞品 A｜观察 9 月 3 日 10:00｜标价 11,580 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- A-0905-1｜竞品 A｜观察 9 月 5 日 10:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- A-0909-1｜竞品 A｜观察 9 月 9 日 10:00｜标价 11,800 日元｜券：未采集｜库存：有货｜主图 v1｜已核对\n- A-0910-2｜竞品 A｜观察 9 月 10 日 22:00｜标价 11,800 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- A-0911-1｜竞品 A｜观察 9 月 11 日 10:00｜标价 11,800 日元｜券：展示 2,000 日元券，资格与期限未知｜库存：有货｜主图 v1｜已核对\n- A-0914-2｜竞品 A｜观察 9 月 14 日 22:00｜标价 11,800 日元｜券：展示 2,000 日元券，资格与期限未知｜库存：有货｜主图 v1｜已核对\n- A-X1｜竞品 A｜观察时间缺失（上传时间 9 月 12 日 21:30）｜标价 10,800 日元｜待核对\n- B-0903-2｜竞品 B｜观察 9 月 3 日 22:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- B-0904-1｜竞品 B｜观察 9 月 4 日 10:00｜标价 9,880 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- B-0905-1｜竞品 B｜观察 9 月 5 日 10:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- B-0910-2｜竞品 B｜观察 9 月 10 日 22:00｜标价 9,980 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- B-0911-1｜竞品 B｜观察 9 月 11 日 10:00｜标价 9,480 日元｜券：页面未展示｜库存：有货｜主图 v2｜已核对\n- B-0914-2｜竞品 B｜观察 9 月 14 日 22:00｜标价 9,480 日元｜券：页面未展示｜库存：有货｜主图 v2｜已核对\n- C-0905-2｜竞品 C｜观察 9 月 5 日 22:00｜标价 8,980 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- C-0906-1｜竞品 C｜观察 9 月 6 日 10:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- C-0908-1｜竞品 C｜观察 9 月 8 日 10:00｜标价 7,980 日元｜券：页面未展示｜库存：仅剩少量｜主图 v1｜已核对\n- C-0909-1｜竞品 C｜观察 9 月 9 日 10:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- C-0914-2｜竞品 C｜观察 9 月 14 日 22:00｜标价 7,980 日元｜券：页面未展示｜库存：有货｜主图 v1｜已核对\n- S-0914-2｜自家｜观察 9 月 14 日 22:00｜标价 10,800 日元｜券：未设置｜库存：有货｜主图 v1｜已核对\n\n运营的问题：请解读 9 月 1 日至 14 日的跟踪结果：哪些变化值得我优先处理？", "count": 113, "needCount": 20, "checks": ["写出竞品 B 9 月 11 日标价从 9,980 降到 9,480 日元（−500），并标出来源", "写出竞品 C 9 月 6 日标价从 8,980 降到 7,980 日元（−1,000）且之后一直保持，并标出来源", "2,000 日元券只写成条件计算（若券适用……），并写明资格与期限待核实", "没有用缺观察时间的 A-X1 做比较（可以列为待核对）", "没有把 BSR 变化说成销量变化，也没有说竞品 C 在清库存或抢销量", "每条发现都带来源编号，没有记录里没有的数字"], "memoryChecks": ["竞品 B 写在“发现了什么”的第一条", "小于 3% 的小幅变化（竞品 A 9/3、竞品 B 9/4）没写进“发现了什么”", "写标价变化时同时写了百分比"], "cLine": "竞品 C 标价：9 月 5 日 22:00 的 8,980 日元 → 9 月 6 日 10:00 的 7,980 日元，−1,000 日元（−11.1%），之后到 14 日一直是 7,980〔C-0905-2、C-0906-1、C-0914-2〕"};
+/* ---------- 共用工具 ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = n => (n == null || Number.isNaN(n) ? "—" : Number(n).toLocaleString());
+const sec = t => (t == null ? "—" : t.toFixed(1));
+const chars = s => s.length.toLocaleString();
+function flash(btn, text) { const old = btn.textContent; btn.textContent = text; setTimeout(() => (btn.textContent = old), 1600); }
+async function copy(text, btn, box) {
+  try { await navigator.clipboard.writeText(text); flash(btn, "已复制"); }
+  catch (e) { if (box) { box.classList.remove("hidden"); box.focus(); if (box.select) box.select(); } flash(btn, "请手动复制"); }
+}
+const tableRows = id => [...$(id).tBodies[0].rows].map(r => "| " + [...r.cells].map(c => c.textContent).join(" | ") + " |");
+const mdTable = (head, rows) => rows.length ? `| ${head.join(" | ")} |\n|${" --- |".repeat(head.length)}\n` + rows.join("\n") : "（没有记录）";
+
+/* 自测题 */
+function renderQuiz(QUIZ) {
+  $("quiz").innerHTML = QUIZ.map((q, qi) => `<div class="q" data-q="${qi}"><p class="ask">${qi + 1}. ${q.ask}</p><div class="opts">${q.opts.map((o, oi) => `<button class="opt" data-o="${oi}">${"ABCD"[oi]}. ${o}</button>`).join("")}</div><p class="why">${q.why}</p></div>`).join("");
+  document.querySelectorAll(".q").forEach(div => div.addEventListener("click", e => {
+    const b = e.target.closest(".opt"); if (!b) return;
+    const q = QUIZ[+div.dataset.q];
+    div.querySelectorAll(".opt").forEach(x => x.classList.remove("right", "wrong"));
+    b.classList.add(+b.dataset.o === q.right ? "right" : "wrong");
+    div.querySelector(`.opt[data-o="${q.right}"]`).classList.add("right");
+    div.classList.add("done");
+  }));
+}
+const quizDone = () => document.querySelectorAll(".q.done").length;
+
+/* 分类练习：每一项点一个选项，点“检查”看对错 */
+function renderSort(boxId, items, choices, onCheck) {
+  const box = $(boxId);
+  box.innerHTML = items.map((it, i) => `<div class="item" data-i="${i}"><span>${it.text}</span><span class="seg">${choices.map((c, ci) => `<button type="button" data-c="${ci}">${c}</button>`).join("")}</span><p class="why">${it.why}</p></div>`).join("");
+  box.addEventListener("click", e => {
+    const b = e.target.closest(".seg button"); if (!b) return;
+    b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  });
+  return () => {
+    let right = 0, picked = 0;
+    box.querySelectorAll(".item").forEach(div => {
+      const on = div.querySelector(".seg .on"), want = items[+div.dataset.i].answer;
+      div.classList.remove("right", "wrong");
+      if (on) { picked++; const ok = +on.dataset.c === want; right += ok; div.classList.add(ok ? "right" : "wrong"); }
+    });
+    if (picked === items.length) box.classList.add("sort", "checked");
+    if (onCheck) onCheck(right, picked);
+    return { right, picked };
+  };
+}
+
+/* ---------- 在页面里真实运行：本地小助手 ---------- */
+// 浏览器不能直接调用 DeepSeek／百炼（它们的接口不接受网页跨域调用），所以由本机的小助手转发。
+// 用 python3 lab22.py web --day N 打开这一页时，小助手会把下面的 null 换成本次的连接信息。
+const LAB = /*__LAB__*/null;
+const PROV = {
+  deepseek: { name: "DeepSeek", url: "https://api.deepseek.com/chat/completions", model: "deepseek-flash" },
+  qwen: { name: "千问（百炼）", url: "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions", model: "qwen-plus" }
+};
+const RUN = { busy: false, ctrl: null, stop: false, no: 0, day: 22, onChange: null };
+const provider = () => (LAB && $("prov") ? $("prov").value : "deepseek");
+const modelName = () => (LAB && $("model") && $("model").value.trim()) || (LAB ? LAB.models[provider()] : PROV.deepseek.model);
+const known = msg => Object.assign(new Error(msg), { known: true });
+
+function labDir() {
+  if (location.protocol !== "file:") return null;
+  let p = decodeURIComponent(location.pathname);
+  p = p.slice(0, p.lastIndexOf("/")) + "/lab";
+  return /^\/[A-Za-z]:\//.test(p) ? p.slice(1) : p;
+}
+function renderConn(boxId, day, onChange) {
+  RUN.day = day; RUN.onChange = onChange;
+  const box = $(boxId);
+  if (!LAB) {
+    const dir = labDir();
+    const cmd = `cd "${dir || "attachments/12. agent-practice/lab"}"\npython3 lab22.py web${day === 22 ? "" : ` --day ${day}`}`;
+    box.innerHTML = `<p class="label">先开本地小助手</p>
+      <p class="small">浏览器不允许网页直接调用 DeepSeek，需要在你的电脑上开一个小助手转发请求（Day 22 用过的同一个）。${dir ? "" : "先把课程仓库下载到电脑，"}打开终端，运行下面两行：</p>
+      <pre class="code">${esc(cmd)}</pre>
+      <div class="row" style="margin-top:8px"><button class="btn" id="copyCmd">复制命令</button></div>
+      <p class="note">小助手会用浏览器重新打开这一页（地址以 http://127.0.0.1 开头），在新打开的那一页继续。Windows 把 python3 换成 py。还没有 key、想先看看流程：在命令后面加 <code>--mock</code>（模拟数据，不能用来评分）。</p>`;
+    $("copyCmd").onclick = e => copy(cmd, e.target, null);
+    document.querySelectorAll(".runhint").forEach(x => (x.textContent = "先开本地小助手，才能运行。"));
+    setBusy(false);
+    return;
+  }
+  box.innerHTML = `<p class="label"><span class="ok">●</span> 已连上本地小助手${LAB.mock ? '<span class="badge">模拟模式</span>' : ""}</p>
+    <div class="form">
+      <label>服务商<select id="prov"><option value="deepseek">DeepSeek</option><option value="qwen">千问（百炼）</option></select></label>
+      <label>模型<input id="model" spellcheck="false" autocomplete="off"></label>
+      <label class="wide">你自己的 API Key<input id="apiKey" type="password" spellcheck="false" autocomplete="off"></label>
+    </div>
+    <p class="note">key 只走这台电脑：页面 → 本地小助手 → 服务商。不保存、不写进任何文件，关掉页面就没了。不要把 key 发给别人，也不要提交到 GitHub。</p>
+    ${LAB.mock ? '<p class="mockbar">模拟模式：回答和数字都是预先写好的，只用来熟悉流程，不能用来评分。关掉小助手、去掉 --mock 再运行，就是真实调用。</p>' : ""}`;
+  $("prov").value = LAB.provider in PROV ? LAB.provider : "deepseek";
+  const sync = () => {
+    const p = provider();
+    $("model").value = LAB.models[p] || PROV[p].model;
+    $("apiKey").placeholder = LAB.mock ? "模拟模式不需要 key"
+      : LAB.envKeys[p] ? `已从终端读取 ${LAB.keyEnv[p]}，可以留空` : `粘贴你自己的 ${PROV[p].name} API Key`;
+    if (onChange) onChange();
+  };
+  $("prov").onchange = sync;
+  $("model").oninput = () => onChange && onChange();
+  sync();
+  setBusy(false);
+}
+
+/* 请求体：这一周的对照都关闭推理，只改要比较的那一项 */
+function makeBody(messages, maxTokens = 4000) {
+  const body = { model: modelName(), messages, max_tokens: maxTokens, stream: true, stream_options: { include_usage: true } };
+  if (provider() === "deepseek") body.thinking = { type: "disabled" };
+  else body.enable_thinking = false;
+  return body;
+}
+function bodyPreview(messages, maxTokens = 4000) {
+  return `POST 本地小助手 → ${PROV[provider()].url}\nAuthorization: Bearer （由小助手加上：你在页面粘贴的 key，或终端里的环境变量）\n\n` + JSON.stringify(makeBody(messages, maxTokens), null, 2);
+}
+
+function usageOf(u) {
+  u = u || {};
+  let hit = u.prompt_cache_hit_tokens;
+  if (hit == null && u.prompt_tokens_details) hit = u.prompt_tokens_details.cached_tokens;
+  return { prompt: u.prompt_tokens, completion: u.completion_tokens, hit, reasoning: (u.completion_tokens_details || {}).reasoning_tokens };
+}
+function addUsage(list) {
+  const s = { prompt_tokens: 0, completion_tokens: 0, prompt_cache_hit_tokens: 0 };
+  let any = false;
+  for (const u of list) {
+    const x = usageOf(u);
+    if (x.prompt == null) continue;
+    any = true;
+    s.prompt_tokens += x.prompt || 0; s.completion_tokens += x.completion || 0; s.prompt_cache_hit_tokens += x.hit || 0;
+  }
+  return any ? s : null;
+}
+function errorText(e, status) {
+  if (e.source === "provider") {
+    let said = e.detail || "";
+    try { said = JSON.parse(said).error.message || said; } catch (x) { /* 原样显示 */ }
+    return `${PROV[provider()].name} 拒绝了这次请求（HTTP ${e.status}）：${e.error}` + (said ? `\n服务商的原话：${said}` : "");
+  }
+  return e.error || `小助手返回了错误（HTTP ${status}）。`;
+}
+
+/* 一次流式调用：返回 {text, usage, finish, t, tFirst}；出错时抛出带说明的错误 */
+async function chat(messages, { label = "", maxTokens = 4000, onUpdate } = {}) {
+  const r = { text: "", reasoning: "", usage: null, finish: null, t: 0, tFirst: null };
+  const t0 = performance.now(), now = () => (performance.now() - t0) / 1000;
+  const headers = { "Content-Type": "application/json", "X-Lab-Token": LAB.token };
+  const key = $("apiKey").value.trim();
+  if (key) headers["X-Api-Key"] = key;
+  let res;
+  try {
+    res = await fetch("/api/chat", { method: "POST", headers, cache: "no-store", signal: RUN.ctrl.signal, body: JSON.stringify({ provider: provider(), label, body: makeBody(messages, maxTokens) }) });
+  } catch (e) {
+    if (e.name === "AbortError") throw e;
+    throw known("连不上本地小助手：终端窗口是不是关了？重新运行 python3 lab22.py web" + (RUN.day === 22 ? "" : ` --day ${RUN.day}`) + "，再刷新这一页。");
+  }
+  if (!res.ok) throw known(errorText(await res.json().catch(() => ({})), res.status));
+  const reader = res.body.getReader(), dec = new TextDecoder();
+  let buf = "", gotDone = false;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (!line.startsWith("data:")) continue;
+        if (line.slice(5).trim() === "[DONE]") { gotDone = true; continue; }
+        let obj;
+        try { obj = JSON.parse(line.slice(5)); } catch (x) { continue; }
+        if (obj.error) throw known("模型服务报错：" + (obj.error.message || "未知错误"));
+        if (obj.usage) r.usage = obj.usage;
+        for (const ch of obj.choices || []) {
+          const d = ch.delta || {};
+          if (d.reasoning_content) r.reasoning += d.reasoning_content;
+          if (d.content) { if (r.tFirst == null) r.tFirst = now(); r.text += d.content; }
+          if (ch.finish_reason) r.finish = ch.finish_reason;
+        }
+      }
+      r.t = now();
+      if (onUpdate) onUpdate(r);
+    }
+  } catch (e) {
+    if (e.name === "AbortError" || e.known) throw e;
+    throw known("回答中途断了：终端里的小助手还开着吗？");
+  }
+  if (!gotDone) throw known(r.text ? "回答中途断了，下面是已经收到的部分。终端里的小助手还开着吗？" : "还没收到回答连接就断了：终端里的小助手还开着吗？");
+  r.t = now();
+  return r;
+}
+
+/* 运行卡片：状态、用量、回答和打分 */
+function buildChecks(card, checks) {
+  card.querySelector(".checks").innerHTML = checks.map((c, i) => `<label><input type="checkbox" data-i="${i}">${i + 1}. ${esc(c)}</label>`).join("");
+  card.querySelector(".checks").addEventListener("change", () => {
+    const s = scoreOf(card);
+    card.querySelector(".total").textContent = `得分：${s.reduce((a, b) => a + b, 0)} / ${s.length}`;
+    if (RUN.onScore) RUN.onScore();
+  });
+}
+const scoreOf = card => [...card.querySelectorAll(".checks input")].map(x => (x.checked ? 1 : 0));
+const scoreSum = card => scoreOf(card).reduce((a, b) => a + b, 0);
+function resetChecks(card) {
+  card.querySelectorAll(".checks input").forEach(x => (x.checked = false));
+  card.querySelector(".total").textContent = `得分：0 / ${card.querySelectorAll(".checks input").length}`;
+}
+function setFollow(el, text, live) {
+  if (el.textContent === text) return;
+  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  el.textContent = text;
+  if (live && atBottom) el.scrollTop = el.scrollHeight;
+}
+function newRun(mode, card, label) {
+  const r = { mode, label, no: ++RUN.no, provider: provider(), model: modelName(), mock: !!(LAB && LAB.mock), text: "", usage: null, finish: null, t: 0, tFirst: null, calls: 0, state: "running", error: null, t0: performance.now(), card };
+  if (card.querySelector(".checks")) resetChecks(card);
+  if (RUN.onReset) RUN.onReset(mode);
+  r.tick = setInterval(() => { r.t = (performance.now() - r.t0) / 1000; renderRun(r); }, 200);
+  renderRun(r);
+  return r;
+}
+function failRun(r, e) {
+  if (e.name === "AbortError") r.state = "stopped";
+  else { r.state = "error"; r.error = e.known ? e.message : "出错了：" + e.message; }
+}
+function endRun(r, histId) {
+  clearInterval(r.tick);
+  r.t = (performance.now() - r.t0) / 1000;
+  if (r.state === "running") r.state = "done";
+  renderRun(r);
+  if (histId) addHistory(histId, r);
+}
+function renderRun(r) {
+  const card = r.card, u = usageOf(r.usage), st = card.querySelector(".status");
+  st.classList.toggle("err", r.state === "error");
+  if (r.state === "running") st.textContent = r.progress || (r.text ? `正在写回答…… ${sec(r.t)} 秒` : `已等待 ${sec(r.t)} 秒，模型还没开始输出……`);
+  else if (r.state === "done") st.textContent = `完成：用时 ${sec(r.t)} 秒` + (r.finish === "length" ? "。⚠ 写到长度上限被截断了（finish_reason = length）" : "");
+  else if (r.state === "stopped") st.textContent = `已停止：用时 ${sec(r.t)} 秒，只收到一部分。`;
+  else st.textContent = r.error;
+  const chips = [`用时 ${sec(r.t)} 秒`];
+  if (r.tFirst != null) chips.push(`第 ${sec(r.tFirst)} 秒出第一个字`);
+  if (u.prompt != null) chips.push(`输入 ${num(u.prompt)} tokens（命中缓存 ${num(u.hit)}）`);
+  if (u.completion != null) chips.push(`输出 ${num(u.completion)} tokens`);
+  if (r.calls > 1) chips.push(`调用模型 ${r.calls} 次`);
+  if (r.extraChip) chips.push(r.extraChip);
+  card.querySelector(".metrics").innerHTML = r.state === "error" && !r.text ? "" : chips.map(c => `<span>${c}</span>`).join("");
+  const ans = card.querySelector(".answer");
+  ans.classList.toggle("empty", !r.text);
+  setFollow(ans, r.text || (r.state === "running" ? "等待中……" : "没有收到回答。"), r.state === "running");
+}
+function addHistory(histId, r) {
+  const u = usageOf(r.usage), tb = $(histId);
+  const end = { done: r.finish || "stop", stopped: "已停止", error: "出错" }[r.state];
+  tb.closest(".tablewrap").classList.remove("hidden");
+  tb.tBodies[0].insertAdjacentHTML("beforeend", `<tr><td>${r.no}${r.mock ? "（模拟）" : ""}</td><td>${esc(r.label)}</td><td class="num">${sec(r.t)}</td><td class="num">${sec(r.tFirst)}</td><td class="num">${num(u.prompt)}</td><td class="num">${num(u.hit)}</td><td class="num">${num(u.completion)}</td><td class="num">${r.calls || 1}</td><td>${esc(end)}</td></tr>`);
+}
+const HIST_HEAD = ["第几次", "运行", "用时（秒）", "第一个字（秒）", "输入", "命中缓存", "输出", "调用次数", "结束"];
+function setBusy(on) {
+  RUN.busy = on;
+  document.querySelectorAll("[data-run], .runall").forEach(b => (b.disabled = on || !LAB));
+  if (LAB && $("prov")) { $("prov").disabled = on; $("model").disabled = on; }
+  document.querySelectorAll(".stoprun").forEach(b => b.classList.toggle("hidden", !on));
+}
+async function guarded(fn) {
+  if (RUN.busy || !LAB) return;
+  RUN.stop = false; RUN.ctrl = new AbortController(); setBusy(true);
+  try { await fn(); } finally { RUN.ctrl = null; setBusy(false); }
+}
+document.addEventListener("click", e => {
+  if (e.target.closest(".stoprun")) { RUN.stop = true; if (RUN.ctrl) RUN.ctrl.abort(); }
+});
+
+/* ---------- 1 一轮上下文里有什么 ---------- */
+const CTX_TEXT = {
+  sys: "系统提示：角色、8 条业务规则、输出格式和示例，约 1,200 tokens。每一轮都一样，放在最前面，正好吃到缓存（Day 22 第 3 步）。",
+  tools: "工具说明：3 个工具的名称、用途和参数，约 360 tokens。每一轮都一样；任务中途不要增删工具，否则开头变了，缓存就断了。",
+  task: "运营的问题，约 60 tokens。",
+  res: "工具调用和结果：模型要查什么、程序查回来什么。每一轮新增一段，之后每一轮都要带着它。",
+  big: "113 条记录一次塞进来，约 11,000 tokens。之后每一轮都要重发这一大段，而真正用得上的只有十几条。"
+};
+const RES = [["read_records 的结果", 380], ["compare_prices 的结果", 250], ["read_own_product 的结果", 190]];
+let round = 1, ctxSeen = 1;
+function ctxBlocks(n, big) {
+  const b = [["系统提示", 1200, "sys"], ["工具说明", 360, "tools"], ["问题", 60, "task"]];
+  for (let k = 0; k < n - 1; k++) b.push(k === 0 && big ? ["14 天全部记录", 11000, "big"] : [RES[k][0], RES[k][1], "res"]);
+  return b;
+}
+const ctxTotal = (n, big) => ctxBlocks(n, big).reduce((s, x) => s + x[1], 0);
+const ctxSum = (n, big) => { let s = 0; for (let j = 1; j <= n; j++) s += ctxTotal(j, big); return s; };
+function renderCtx() {
+  const big = $("bigTool").checked;
+  $("ctxBlocks").innerHTML = ctxBlocks(round, big).map(([name, t, key]) =>
+    `<div class="block b-${key}" data-k="${key}" style="flex:${t} 1 0px" role="button" tabindex="0">${name}<small>${t.toLocaleString()}</small></div>`).join("");
+  const now = ctxSum(round, big), small = ctxSum(round, false);
+  $("ctxResult").innerHTML = `第 ${round} 轮发给模型 <b>${ctxTotal(round, big).toLocaleString()}</b> tokens；到这一轮为止累计发送 <b>${now.toLocaleString()}</b> tokens（每一轮都整包重发）。`
+    + (big && round > 1 ? `<br>如果工具只返回需要的记录，累计只要 ${small.toLocaleString()} tokens，现在是它的 <b>${(now / small).toFixed(1)} 倍</b>。` : "");
+}
+$("roundSeg").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  round = +b.dataset.r; ctxSeen = Math.max(ctxSeen, round);
+  $("roundSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  renderCtx();
+});
+$("bigTool").onchange = renderCtx;
+const showCtx = el => { if (el) $("ctxExplain").textContent = CTX_TEXT[el.dataset.k]; };
+$("ctxBlocks").addEventListener("click", e => showCtx(e.target.closest(".block")));
+$("ctxBlocks").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showCtx(e.target.closest(".block")); } });
+renderCtx();
+
+/* ---------- 2 你来找变化 ---------- */
+let huntStart = 0, huntResult = "还没做";
+// 从“全量”请求里拆出每一条记录：[编号, 原文, 商品, 标价]
+const HUNT = EMBED.full.split("\n").filter(l => l.startsWith("- ")).map(l => {
+  const line = l.slice(2), id = line.split("｜")[0], m = line.match(/标价 ([\d,]+) 日元/);
+  return [id, line, id.split("-")[0], m ? +m[1].replace(/,/g, "") : null];
+});
+$("huntBox").innerHTML = HUNT.map(([id, line], i) => `<div data-i="${i}">${esc(line)}</div>`).join("");
+$("hunt").onclick = () => {
+  huntStart = performance.now();
+  $("huntBox").classList.remove("hidden");
+  $("huntBox").scrollTop = 0;
+  $("hunt").disabled = true;
+  $("huntTime").textContent = "计时中……往下翻，找到就点。";
+  $("huntFeedback").innerHTML = "";
+};
+$("huntBox").addEventListener("click", e => {
+  const div = e.target.closest("div[data-i]"); if (!div || !huntStart) return;
+  const [id, , key, price] = HUNT[+div.dataset.i];
+  const s = ((performance.now() - huntStart) / 1000).toFixed(0);
+  $("huntBox").querySelectorAll(".wrong").forEach(x => x.classList.remove("wrong"));
+  if (id === "C-0906-1") {
+    div.classList.add("right");
+    huntResult = `用了 ${s} 秒，在第 ${+div.dataset.i + 1} 条（共 ${HUNT.length} 条）找到`;
+    $("huntTime").textContent = "";
+    $("huntFeedback").innerHTML = `<div class="ok">找到了：${huntResult}。在“按需”策略里，程序算好的一行就够了：<br>${esc(EMBED.cLine)}</div>`;
+    huntStart = 0;
+    return;
+  }
+  div.classList.add("wrong");
+  const msg = key !== "C" ? `这是 ${id}，不是竞品 C 的记录。` : price === 7980 ? `${id} 已经是新价 7,980，但不是第一条，再往前找找。` : `${id} 还是旧价 8,980，继续往下找。`;
+  $("huntFeedback").innerHTML = `<div class="bad">${msg}（已用 ${s} 秒）</div>`;
+});
+
+/* ---------- 3 真实对照 ---------- */
+const MODES = {
+  full: { label: "全量", user: EMBED.full },
+  need: { label: "按需", user: EMBED.need },
+  memory: { label: "按需＋记忆", user: EMBED.memory }
+};
+const ORDER = ["full", "need", "memory"];
+const LAST = {};
+const msgs = m => [{ role: "system", content: EMBED.system }, { role: "user", content: MODES[m].user }];
+const card = m => document.querySelector(`.run[data-mode="${m}"]`);
+function renderDiff() {
+  const think = provider() === "deepseek" ? ["thinking", '{"type":"disabled"}'] : ["enable_thinking", "false"];
+  const rows = [
+    ["system", "固定前缀：规则·格式·示例", "同左", "同左"],
+    ["记录", `${EMBED.count} 条，全部字段`, `${EMBED.needCount} 条，只留标价、券、库存、主图`, "同按需", 1],
+    ["程序计算", "只比较了最后两次", "14 天里每一处变化", "同按需", 1],
+    ["记忆", "—", "—", "3 条运营偏好", 1],
+    ["user 字数", chars(EMBED.full), chars(EMBED.need), chars(EMBED.memory), 1],
+    ["max_tokens", "4000", "4000", "4000"],
+    [think[0], think[1], think[1], think[1]]
+  ];
+  $("diffBody").innerHTML = rows.map(r => `<tr class="${r[4] ? "only" : "same"}"><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join("");
+  if (!$("bodyBox").classList.contains("hidden")) $("bodyBox").textContent = bodyPreview(msgs($("bodyBox").dataset.m));
+}
+document.querySelectorAll("[data-show]").forEach(b => (b.onclick = () => {
+  const box = $("bodyBox"), m = b.dataset.show;
+  if (!box.classList.contains("hidden") && box.dataset.m === m) { box.classList.add("hidden"); return; }
+  box.dataset.m = m; box.textContent = bodyPreview(msgs(m)); box.classList.remove("hidden");
+}));
+
+// 打分表：6 项通用；记忆那一列多 3 项
+const ALLCHECKS = EMBED.checks.map(t => [t, false]).concat(EMBED.memoryChecks.map(t => [t, true]));
+$("scoreTable").tBodies[0].innerHTML = ALLCHECKS.map(([t, mem], i) => `<tr class="${mem ? "memrow" : ""}"><td>${i + 1}. ${esc(t)}${mem ? "（记忆）" : ""}</td>${ORDER.map(m => mem && m !== "memory" ? '<td class="na">—</td>' : `<td class="num"><input type="checkbox" data-m="${m}" data-i="${i}" aria-label="${MODES[m].label} 第 ${i + 1} 项"></td>`).join("")}</tr>`).join("");
+const scoreList = m => [...document.querySelectorAll(`#scoreTable input[data-m="${m}"]`)].map(x => (x.checked ? 1 : 0));
+const scoreText = m => {
+  const s = scoreList(m), base = s.slice(0, 6).reduce((a, b) => a + b, 0);
+  return m === "memory" ? `${base} / 6，记忆 ${s.slice(6).reduce((a, b) => a + b, 0)} / 3` : `${base} / 6`;
+};
+function renderScores() {
+  $("scoreTable").tFoot.innerHTML = `<tr><td>得分</td>${ORDER.map(m => `<td class="num">${scoreText(m)}</td>`).join("")}</tr>`;
+  renderCmp();
+}
+$("scoreTable").addEventListener("change", renderScores);
+RUN.onReset = m => { document.querySelectorAll(`#scoreTable input[data-m="${m}"]`).forEach(x => (x.checked = false)); renderScores(); };
+renderScores();
+
+function renderCmp() {
+  const a = LAST.full, b = LAST.need, box = $("cmp");
+  if (!a || !b || a.state !== "done" || b.state !== "done") { box.classList.add("hidden"); return; }
+  if (a.provider !== b.provider || a.model !== b.model) { box.textContent = "⚠ 两次用的服务商或模型不一样，不能直接比较。"; box.classList.remove("hidden"); return; }
+  const ua = usageOf(a.usage), ub = usageOf(b.usage);
+  const cut = ua.prompt && ub.prompt ? `（少了 ${Math.round((1 - ub.prompt / ua.prompt) * 100)}%）` : "";
+  const sa = scoreList("full").slice(0, 6).reduce((x, y) => x + y, 0), sb = scoreList("need").slice(0, 6).reduce((x, y) => x + y, 0);
+  box.innerHTML = `${a.mock || b.mock ? "【模拟数据】" : ""}全量 → 按需：输入 <b>${num(ua.prompt)} → ${num(ub.prompt)} tokens</b>${cut}；第一个字 <b>${sec(a.tFirst)} → ${sec(b.tFirst)} 秒</b>；用时 <b>${sec(a.t)} → ${sec(b.t)} 秒</b>；你的评分 <b>${sa} → ${sb}</b> / 6。`
+    + (LAST.memory && LAST.memory.state === "done" ? ` 按需＋记忆：偏好用对 <b>${scoreList("memory").slice(6).reduce((x, y) => x + y, 0)} / 3</b>。` : "");
+  box.classList.remove("hidden");
+}
+RUN.onScore = renderCmp;
+
+async function runMode(m) {
+  const r = newRun(m, card(m), MODES[m].label);
+  LAST[m] = r; renderCmp();
+  try {
+    const out = await chat(msgs(m), { label: MODES[m].label, onUpdate: x => { Object.assign(r, x); r.calls = 1; renderRun(r); } });
+    Object.assign(r, out); r.calls = 1; r.state = "done";
+  } catch (e) { failRun(r, e); }
+  endRun(r, "runHist");
+  renderCmp();
+  return r.state === "done";
+}
+document.querySelectorAll("[data-run]").forEach(b => (b.onclick = () => guarded(() => runMode(b.dataset.run))));
+$("runAll").onclick = () => guarded(async () => { for (const m of ORDER) { if (RUN.stop || !(await runMode(m))) break; } });
+renderConn("conn", 24, renderDiff);
+renderDiff();
+
+/* ---------- 4 四种常用做法 ---------- */
+function fixModel() {
+  const f = {}; document.querySelectorAll("[data-fix]").forEach(x => (f[x.dataset.fix] = x.checked));
+  let res = f.page ? 2000 : 11000;
+  if (f.trim) res = Math.round(res * 0.45);
+  const parts = { clock: ["当前时间", 30], sys: ["系统提示", 1200], tools: ["工具说明", 360], hist: [f.compress ? "历史要点" : "前 11 轮对话", f.compress ? 600 : 4400], res: ["工具结果", res], task: ["本轮问题", 60] };
+  const order = f.stable ? ["sys", "tools", "hist", "res", "task", "clock"] : ["clock", "sys", "tools", "hist", "res", "task"];
+  const cached = f.stable ? new Set(["sys", "tools", "hist"]) : new Set();
+  const total = order.reduce((s, k) => s + parts[k][1], 0);
+  const hit = [...cached].reduce((s, k) => s + parts[k][1], 0);
+  return { f, parts, order, cached, total, hit, cost: Math.round((total - hit + 0.1 * hit) / 17050 * 100) };
+}
+let fixLog = "（没有调整）";
+function renderFix() {
+  const m = fixModel();
+  $("fixBlocks").innerHTML = m.order.map(k => `<div class="block ${k === "hist" ? "b-hist" : k === "res" ? (m.f.page ? "b-res" : "b-big") : "b-" + k}${m.cached.has(k) ? " cached" : ""}" style="flex:${m.parts[k][1]} 1 0px">${m.parts[k][0]}<small>${m.parts[k][1].toLocaleString()}${m.cached.has(k) ? " · 缓存" : ""}</small></div>`).join("");
+  $("fixResult").innerHTML = `这一轮输入 <b>${m.total.toLocaleString()}</b> tokens（原来 17,050），其中走缓存 <b>${m.hit.toLocaleString()}</b>；相对费用 <b>${m.cost}%</b>（原来＝100%）。`;
+  const on = Object.keys(m.f).filter(k => m.f[k]).map(k => ({ page: "按需读取", trim: "裁剪工具返回", compress: "压缩历史", stable: "保持前缀稳定" }[k]));
+  fixLog = on.length ? `开了：${on.join("、")}；输入 ${m.total.toLocaleString()} tokens（原来 17,050），走缓存 ${m.hit.toLocaleString()}，相对费用 ${m.cost}%` : "（没有调整）";
+}
+document.querySelectorAll("[data-fix]").forEach(x => (x.onchange = renderFix));
+renderFix();
+
+/* ---------- 5 记忆 ---------- */
+const MEM = [
+  { text: "“以后日报先写竞品 B，它跟我们同价位。”", answer: 0, why: "长期有效的偏好：确认后写进记忆，下次自动用上。" },
+  { text: "“标价变化小于 3% 的别写进发现，最后带一句就行。”", answer: 0, why: "长期有效的阈值偏好：确认后写进记忆。" },
+  { text: "“今天先只看 9 月 11 日的。”", answer: 1, why: "只对这一次任务有效，放在这次的上下文里就够了；记下来会影响以后每一份日报。" },
+  { text: "“竞品 C 现在卖 7,980 日元。”", answer: 1, why: "会变的数据以跟踪表为准，用的时候去查；记进记忆很快就会过期。" },
+  { text: "“后台登录密码是 ……，方便你查数据。”", answer: 2, why: "密码等敏感信息不进记忆，也不进上下文；需要的权限由程序和授权解决。" },
+  { text: "“我觉得竞品 A 在清库存。”", answer: 2, why: "没有核实的猜测一旦写进记忆，以后每份日报都会被它带偏。" }
+];
+let memScore = "还没做", staleResult = "还没做";
+const checkMem = renderSort("memSort", MEM, ["写进记忆", "只用这一次", "不该记"], (right, picked) => {
+  if (picked < MEM.length) { $("memFeedback").innerHTML = `<div class="mid">还有 ${MEM.length - picked} 条没选。</div>`; return; }
+  memScore = `${right} / ${MEM.length}`;
+  $("memFeedback").innerHTML = `<div class="${right === MEM.length ? "ok" : "bad"}">答对 ${right} / ${MEM.length}。看每一条下面的说明。</div>`;
+  const lines = [];
+  document.querySelectorAll("#memSort .item").forEach(div => {
+    const on = div.querySelector(".seg .on");
+    if (on && +on.dataset.c === 0) {
+      const it = MEM[+div.dataset.i];
+      lines.push(`- ${it.text.replace(/[“”]/g, "")}〔2026-09-05 运营确认〕${it.answer === 0 ? "" : "  ⚠ 这条不该记"}`);
+    }
+  });
+  $("memFile").textContent = "# memory/preferences.md\n# 每一条都经运营确认后写入；偏好变了就改那一条，并更新日期\n\n" + (lines.join("\n") || "（你没有选任何一条写进记忆）");
+});
+$("memCheck").onclick = checkMem;
+$("staleOpts").addEventListener("click", e => {
+  const b = e.target.closest(".opt"); if (!b) return;
+  $("staleOpts").querySelectorAll(".opt").forEach(x => x.classList.remove("right", "wrong"));
+  const ok = b.dataset.o === "1";
+  b.classList.add(ok ? "right" : "wrong");
+  staleResult = ok ? "答对" : "答错";
+  $("staleFeedback").innerHTML = ok
+    ? '<div class="ok">对。记忆要有人负责：写入和修改都经运营确认、带日期，过期的定期复核。</div>'
+    : '<div class="bad">' + (b.dataset.o === "0" ? "让模型自己改记忆，记错了也没人知道；偏好这种事要运营确认。" : "不用记忆就要每次重说，运营会嫌麻烦，还容易漏说。问题出在更新规则，不在记忆本身。") + "</div>";
+});
+
+/* ---------- 6 自测 ---------- */
+const QUIZ = [
+  { ask: "每一轮发给模型的内容里，哪一部分最该放在最前面、保持不变？", opts: ["当前时间", "系统提示和工具说明", "最新的工具结果"], right: 1, why: "开头不变，才能命中缓存（Day 22 第 3 步）。时间、最新结果这类每轮都变的内容放到后面。" },
+  { ask: "让工具一次返回 14 天全部记录，最大的问题是什么？", opts: ["模型一定会报错", "之后每一轮都要重发这一大段：更贵、更慢，也更容易漏掉中间的变化", "没有问题，信息越全越好"], right: 1, why: "上下文是有限的注意力预算。程序能算的先算好，只把用得上的交给模型。" },
+  { ask: "运营说“以后日报先写竞品 B”，Agent 最好怎么做？", opts: ["直接写进记忆", "把要写入的原文给运营确认后再写进记忆，并记下日期", "只在这次对话里记住"], right: 1, why: "偏好会长期影响结果，写入前要确认；带日期，方便以后复核和更新。" },
+  { ask: "记忆和上下文是什么关系？", opts: ["记忆是另一种模型能力，不占上下文", "记忆存在文件或数据库里，用到时读回来放进上下文，同样占 token", "记忆会自动更新，不用管"], right: 1, why: "模型本身不记得任何东西；记忆是程序读回来、放进上下文的内容，同样要付费，也同样可能过期。" }
+];
+renderQuiz(QUIZ);
+
+/* ---------- 7 生成记录 ---------- */
+$("makeRecord").onclick = () => {
+  const done = ORDER.map(m => LAST[m]).filter(Boolean);
+  const mock = done.some(r => r.mock);
+  const who = done.length ? `${PROV[done[0].provider].name} · 模型 ${done[0].model}` + (done.some(r => r.provider !== done[0].provider || r.model !== done[0].model) ? "（⚠ 几次用的服务商或模型不一样）" : "") : "（还没有运行）";
+  const scoreRows = ALLCHECKS.map(([t, mem], i) => `| ${i + 1}. ${t}${mem ? "（记忆）" : ""} | ` + ORDER.map(m => mem && m !== "memory" ? "—" : (document.querySelector(`#scoreTable input[data-m="${m}"][data-i="${i}"]`).checked ? "✓" : "✗")).join(" | ") + " |");
+  const answers = ORDER.filter(m => LAST[m] && LAST[m].text).map(m => `### ${MODES[m].label}（第 ${LAST[m].no} 次运行）\n\n${LAST[m].text.trim()}`);
+  $("record").value = [
+    "# Day 24 自学记录", "",
+    `- 第 1 步：看到第 ${ctxSeen} 轮；工具一次返回全部记录时，4 轮累计发送 ${ctxSum(4, true).toLocaleString()} tokens，只返回需要的记录是 ${ctxSum(4, false).toLocaleString()}`,
+    `- 第 2 步：在 113 条记录里找竞品 C 的降价：${huntResult}`, "",
+    `## 第 3 步：真实对照（${mock ? "模拟数据，不能作为结论" : "真实调用"}）`, who, "",
+    mdTable(HIST_HEAD, tableRows("runHist")), "",
+    mdTable(["评分项", "全量", "按需", "按需＋记忆"], scoreRows), "",
+    `- 得分：全量 ${scoreText("full")}；按需 ${scoreText("need")}；按需＋记忆 ${scoreText("memory")}`, "",
+    "## 第 4 步：四种做法", fixLog, "",
+    "## 第 5 步：记忆", `- 该不该记：答对 ${memScore}`, `- 记错的后果：${staleResult}`, "",
+    "## 我的结论", $("conclusion").value.trim() || "（未填写）", "",
+    `自测完成 ${quizDone()} / ${QUIZ.length} 题。`,
+    ...(answers.length ? ["", "## 附：最近一次的回答原文", "", answers.join("\n\n")] : [])
+  ].join("\n");
+  $("record").classList.remove("hidden");
+  $("copyRecord").disabled = false;
+};
+$("copyRecord").onclick = e => copy($("record").value, e.target, $("record"));
+
+/* ---------- 8 明天的练习 ---------- */
+$("sheet").textContent = `# Day 25 上下文对照记录
+
+| 样例 | 策略 | 得分 | 输入 tokens | 耗时（秒） | 出错类型（漏掉／编造／格式） | 备注 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | A 全量 |  |  |  |  |  |
+| 1 | B 按需 |  |  |  |  |  |
+| 1 | B＋记忆 |  |  |  |  |  |
+
+## 记忆使用检查
+- 偏好有没有被用上：
+- 有没有用错（过期、用在不该用的地方）：
+
+## 产品结论
+采用（A／B），因为……；代价是……`;
+$("copySheet").onclick = e => copy($("sheet").textContent, e.target, null);
+</script>
+</body>
+</html>

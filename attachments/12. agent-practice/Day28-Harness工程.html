@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Day 28｜Harness Engineering：让 Agent 稳定跑起来</title>
+<style>
+
+:root{--ink:#182c42;--muted:#5b6978;--blue:#194da2;--blue-soft:#e8eef9;--line:#dbe2e9;--light:#f3f6fa;--amber:#8a5a16;--amber-soft:#fbf3e6;--green:#1f6b45;--green-soft:#e7f4ec;--red:#a1332b;--red-soft:#fbeceb}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;color:var(--ink);background:#fff;font:1rem/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:880px;margin:auto;padding:36px 28px 64px}
+a{color:var(--blue);text-underline-offset:3px}
+h1,h2,h3,p{margin:0}
+.crumb{font-size:.875rem;color:var(--muted)}
+h1{font-size:1.75rem;line-height:1.4;margin:6px 0 10px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.chip{font-size:.8125rem;padding:2px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:#fff}
+.lead{color:#3b4d62;margin-top:10px}
+nav.steps{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);margin:22px -28px 0;padding:8px 28px;display:flex;gap:6px 16px;overflow-x:auto;white-space:nowrap;font-size:.875rem}
+nav.steps a{text-decoration:none;color:var(--muted)}
+nav.steps a:hover{color:var(--blue)}
+section{margin-top:34px;padding-top:6px}
+h2{font-size:1.3rem;line-height:1.5;display:flex;gap:10px;align-items:baseline}
+h2 .no{font:600 .875rem/1 ui-monospace,SFMono-Regular,monospace;color:#fff;background:var(--blue);border-radius:6px;padding:5px 7px}
+.intro{margin:10px 0 14px;color:#2d4157}
+.take{margin-top:14px;padding:11px 15px;background:var(--light);border-left:3px solid var(--blue);font-size:.9375rem}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px;background:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.label{font-size:.8125rem;color:var(--muted);margin-bottom:6px;font-weight:600}
+pre.code{margin:0;font:.84rem/1.8 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word;background:var(--light);border-radius:8px;padding:12px 14px;color:#33465c}
+.hot{font:inherit;color:var(--blue);background:var(--blue-soft);border:1px dashed #8aa6d6;border-radius:4px;padding:0 3px;cursor:pointer}
+.hot:hover,.hot.on{background:var(--blue);color:#fff;border-style:solid}
+.hot:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.explain{margin-top:12px;min-height:3.6em;padding:10px 14px;border-radius:8px;background:var(--amber-soft);color:#4a3a1c;font-size:.9375rem}
+button.btn{font:inherit;font-size:.9rem;border:1px solid var(--blue);color:var(--blue);background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+button.btn:hover{background:var(--blue-soft)}
+button.btn.primary{background:var(--blue);color:#fff}
+button.btn.primary:hover{background:#123d82}
+button.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stack{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.msg{font-size:.8125rem;padding:4px 9px;border-radius:6px;border:1px solid var(--line);background:#fff}
+.msg.sys{background:#eef1f6}.msg.usr{background:var(--blue-soft)}.msg.asst{background:var(--green-soft)}.msg.new{outline:2px solid var(--amber)}
+.bars{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+.bar{display:grid;grid-template-columns:64px 1fr 92px;gap:8px;align-items:center;font-size:.8125rem}
+.track{height:14px;background:var(--light);border-radius:4px;overflow:hidden;display:flex}
+.fill{height:100%;background:#8aa6d6}.fill.rep{background:#c9d6ec}
+.fill.hit{background:var(--green)}.fill.miss{background:#d77b5d}
+.blocks{display:flex;gap:4px;margin:10px 0;min-height:44px}
+.block{border-radius:6px;padding:4px 8px;font-size:.78rem;line-height:1.35;color:#fff;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:112px}
+@media(max-width:760px){.blocks{flex-wrap:wrap}.block{min-width:0;flex:1 1 40%!important}}
+.block small{display:block;opacity:.85}
+.b-time{background:#8a5a16}.b-rules{background:#194da2}.b-data{background:#4f7a3a}.b-q{background:#6b4fa0}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:12px 0}
+.controls label{font-size:.9rem;display:flex;gap:8px;align-items:center;cursor:pointer}
+.result{margin-top:12px;font-size:.9375rem}
+.split{height:18px;border-radius:5px;overflow:hidden;display:flex;background:var(--light);margin:6px 0}
+.legend{font-size:.8125rem;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font-size:.84rem;margin-top:12px}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:var(--light);font-weight:600}
+td.num,th.num{text-align:right;white-space:nowrap}
+.tasks{margin:14px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.tasks li{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:.9375rem}
+details summary{cursor:pointer;color:var(--blue);font-size:.875rem;margin-top:4px}
+details p{margin-top:6px;font-size:.9rem;color:#2d4157}
+ol.steps-list{margin:10px 0;padding-left:22px}
+ol.steps-list li+li{margin-top:4px}
+.trap{background:var(--red-soft);color:#5d1f1a;border-radius:8px;padding:9px 13px;font-size:.9rem;margin:10px 0}
+.score h3{font-size:1rem;margin-bottom:8px}
+.score label{display:flex;gap:8px;align-items:flex-start;font-size:.875rem;padding:4px 0;cursor:pointer}
+.score input[type=checkbox]{margin-top:5px;accent-color:var(--blue);flex:0 0 auto}
+.score .total{margin-top:8px;font-weight:600}
+.score .wait{margin-top:8px;font-size:.875rem;display:flex;gap:6px;align-items:center}
+input[type=number]{width:72px;font:inherit;padding:2px 6px;border:1px solid var(--line);border-radius:6px}
+textarea{width:100%;font:inherit;font-size:.9rem;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:76px;resize:vertical}
+.quiz{display:flex;flex-direction:column;gap:12px}
+.q{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.q p.ask{font-weight:600;margin-bottom:8px}
+.q .opts{display:flex;flex-direction:column;gap:6px}
+.q button.opt{text-align:left;font:inherit;font-size:.9rem;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;color:var(--ink)}
+.q button.opt:hover{border-color:var(--blue)}
+.q button.opt.right{background:var(--green-soft);border-color:var(--green)}
+.q button.opt.wrong{background:var(--red-soft);border-color:var(--red)}
+.q .why{margin-top:8px;font-size:.9rem;color:#2d4157;display:none}
+.q.done .why{display:block}
+.note{font-size:.8125rem;color:var(--muted);margin-top:8px}
+.hidden{display:none}
+footer{margin-top:40px;padding-top:14px;border-top:1px solid var(--line);font-size:.8125rem;color:var(--muted)}
+footer a{margin-right:10px}
+@media(max-width:760px){main{padding:24px 16px 48px}nav.steps{margin:18px -16px 0;padding:8px 16px}h1{font-size:1.45rem}.two,.controls{grid-template-columns:1fr}.bar{grid-template-columns:56px 1fr 80px}table{font-size:.78rem}th,td{padding:5px 4px}}
+@media print{nav.steps{display:none}.hot{border:0;background:none;color:inherit}}
+.small{font-size:.9rem;color:#2d4157}
+.ok{color:var(--green)}
+.badge{display:inline-block;font-size:.75rem;line-height:1.6;padding:0 8px;margin-left:8px;border-radius:999px;background:var(--amber-soft);color:var(--amber);border:1px solid #e4c99a}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:10px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:.8125rem;font-weight:600;color:var(--muted)}
+.form .wide{grid-column:1/-1}
+.form input,.form select,.form textarea{font:inherit;font-size:.9rem;font-weight:400;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.form input:disabled,.form select:disabled{background:var(--light)}
+.mockbar{margin-top:10px;padding:8px 12px;border-radius:8px;background:var(--amber-soft);color:#4a3a1c;font-size:.875rem}
+table.diff{margin-top:4px}
+table.diff td{font-size:.84rem;overflow-wrap:anywhere;word-break:break-word}
+table.diff td:first-child{font:.8rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}
+table.diff tr.same td{color:var(--muted)}
+table.diff tr.only td{background:var(--amber-soft);color:#4a3a1c;font-weight:600}
+.tag{display:inline-block;margin-left:6px;font:600 .7rem/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#fff;background:var(--amber);border-radius:4px;padding:0 5px}
+pre.reqbox{margin-top:10px;max-height:360px;overflow:auto}
+.runbar{margin:14px 0 12px}
+.runs{display:grid;gap:14px}
+.runs.n2{grid-template-columns:1fr 1fr}
+.runs.n3{grid-template-columns:1fr 1fr 1fr}
+.runhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.score .runhead h3{margin:0}
+.status{font-size:.875rem;color:var(--muted);min-height:1.6em}
+.status.err{color:var(--red);white-space:pre-wrap}
+.metrics{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.metrics span{font-size:.78rem;padding:1px 8px;border-radius:6px;background:var(--light);border:1px solid var(--line)}
+.answer{margin-top:8px;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:.875rem;line-height:1.7;background:var(--light);border-radius:8px;padding:10px 12px}
+.answer.empty{color:var(--muted)}
+.cmp{margin-top:12px;padding:10px 14px;border-radius:8px;background:var(--green-soft);font-size:.9375rem}
+.tablewrap{overflow-x:auto;margin-top:12px}
+.tablewrap table{margin-top:0;min-width:560px}
+.feedback{margin-top:10px;font-size:.9375rem}
+.feedback .ok,.feedback .bad,.feedback .mid{border-radius:8px;padding:9px 13px;margin-top:6px}
+.feedback .ok{background:var(--green-soft);color:#174a31}
+.feedback .bad{background:var(--red-soft);color:#5d1f1a}
+.feedback .mid{background:var(--amber-soft);color:#4a3a1c}
+.feedback ul{margin:6px 0 0;padding-left:20px}
+.opts{display:flex;flex-direction:column;gap:6px}
+button.opt{text-align:left;font:inherit;font-size:.9rem;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;color:var(--ink)}
+button.opt:hover{border-color:var(--blue)}
+button.opt.right{background:var(--green-soft);border-color:var(--green)}
+button.opt.wrong{background:var(--red-soft);border-color:var(--red)}
+.sort{display:flex;flex-direction:column;gap:8px}
+.sort .item{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.9rem;background:#fff}
+.sort .item.right{border-color:var(--green);background:var(--green-soft)}
+.sort .item.wrong{border-color:var(--red);background:var(--red-soft)}
+.sort .item .why{grid-column:1/-1;font-size:.84rem;color:#2d4157;display:none}
+.sort.checked .item .why{display:block}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:0 0 auto}
+.seg button{font:inherit;font-size:.8125rem;border:0;border-left:1px solid var(--line);background:#fff;color:var(--muted);padding:4px 10px;cursor:pointer}
+.seg button:first-child{border-left:0}
+.seg button.on{background:var(--blue);color:#fff}
+.actor{display:inline-block;font-size:.75rem;font-weight:600;border-radius:4px;padding:1px 7px;margin-right:6px;color:#fff;vertical-align:1px}
+.actor.app,.actor.user{background:#5b6978}.actor.model{background:var(--blue)}.actor.program,.actor.server{background:var(--green)}.actor.client{background:#6b4fa0}
+.timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.timeline li{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.9rem;background:#fff}
+.timeline li.empty{color:var(--muted);border-style:dashed}
+.timeline li.pick{cursor:pointer}
+.timeline li.pick:hover{border-color:var(--blue)}
+.timeline li.sel{outline:2px solid var(--amber)}
+.timeline li.bad{border-color:var(--red);background:var(--red-soft)}
+.timeline .d{font-size:.85rem;color:#3b4d62;margin-top:3px}
+.call{display:block;font:.78rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--light);border-radius:6px;padding:4px 8px;margin-top:5px;white-space:pre-wrap;word-break:break-word;color:#33465c}
+.meter{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.meter .bar{grid-template-columns:118px 1fr 96px}
+.fill.a{background:#194da2}.fill.b{background:#4f7a3a}.fill.c{background:#8a5a16}.fill.d{background:#6b4fa0}.fill.e{background:#a1332b}.fill.f{background:#8aa6d6}
+.big{font-size:1.15rem;font-weight:600}
+.subs{margin-top:8px;display:grid;gap:6px}
+.sub{border:1px dashed var(--line);border-radius:8px;padding:6px 9px;font-size:.8125rem}
+.sub b{font-weight:600}
+.sub pre{margin:4px 0 0;max-height:150px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:.78rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:#33465c}
+.checklist{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.84rem}
+.checklist li::before{content:"○ ";color:var(--muted)}
+.checklist li.pass::before{content:"✓ ";color:var(--green)}
+.checklist li.fail{color:var(--red)}
+.checklist li.fail::before{content:"✗ ";color:var(--red)}
+@media(max-width:760px){.form{grid-template-columns:1fr}table.diff td:first-child{white-space:normal}.runs.n2,.runs.n3{grid-template-columns:1fr}.meter .bar{grid-template-columns:84px 1fr 78px}.sort .item{grid-template-columns:1fr}}
+.checklist li.title::before{content:""}
+.checklist li.title{color:var(--muted);font-weight:600}
+.hc{margin:8px 0 0}
+.hc:empty{display:none}
+#traceFix .opt.sel{background:var(--blue-soft)}
+#ruleTable input{accent-color:var(--blue);width:16px;height:16px}
+#ruleTable td{vertical-align:middle}
+details.first{margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+  <p class="crumb"><a href="../../index.html#day-28">课程首页 · 第四周 Agent 机制与工程实践</a></p>
+  <h1>Day 28｜Harness Engineering：让 Agent 稳定跑起来</h1>
+  <div class="meta"><span class="chip">课后自学</span><span class="chip">约 45 分钟</span><span class="chip">不用写代码</span><span class="chip">第 4 步用你自己的 API Key</span></div>
+  <p class="lead">同一个模型，为什么有的 Agent 很稳、有的总出错？差别常在模型之外：循环怎么控制、什么要人确认、出错了怎么办、结果怎么检查。这一整套就叫 <strong>Harness</strong>。原则是：<strong>Agent 每出一次错，就沉淀一条长期有效的修复</strong>，写进说明，或者做成程序检查。</p>
+
+  <nav class="steps" aria-label="本课步骤">
+    <a href="#s1">1 三层各管什么</a><a href="#s2">2 读失败轨迹</a><a href="#s3">3 加运行规则</a><a href="#s4">4 真实对照</a><a href="#s5">5 长任务</a><a href="#s6">6 自测</a><a href="#s7">7 交作业</a>
+  </nav>
+
+  <section id="s1">
+    <h2><span class="no">1</span>Prompt、Context、Harness 各管什么</h2>
+    <p class="intro">下面 8 条修复，分别属于哪一层？</p>
+    <div class="card">
+      <div class="sort" id="layerSort"></div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="layerCheck">检查</button></div>
+      <div class="feedback" id="layerFeedback" aria-live="polite"></div>
+    </div>
+    <p class="take"><strong>记住：</strong>Prompt 管<strong>一次调用怎么写</strong>；Context 管<strong>每一轮看到什么</strong>；Harness 管<strong>整个运行过程怎么跑</strong>：循环、权限与人工确认、重试与降级、状态记录、日志和自动检查。</p>
+  </section>
+
+  <section id="s2">
+    <h2><span class="no">2</span>读一条失败轨迹</h2>
+    <p class="intro">三条来自日报 Agent 的失败轨迹。每一条：先点出<strong>问题从哪一步开始</strong>，再判断属于哪一层、该怎么修。</p>
+    <div class="card">
+      <div class="row"><span class="seg" id="traceSeg"><button type="button" data-t="0" class="on">失败 1</button><button type="button" data-t="1">失败 2</button><button type="button" data-t="2">失败 3</button></span><span class="small" id="traceTitle" style="margin-left:8px"></span></div>
+      <ol class="timeline" id="traceSteps" style="margin-top:12px"></ol>
+      <div class="row" style="margin-top:12px"><span class="label" style="margin:0">属于哪一层：</span><span class="seg" id="traceLayer"><button type="button" data-l="0">Prompt</button><button type="button" data-l="1">Context</button><button type="button" data-l="2">Harness</button></span></div>
+      <p class="label" style="margin-top:12px">怎么修</p>
+      <div class="opts" id="traceFix"></div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="traceCheck">检查</button></div>
+      <div class="feedback" id="traceFeedback" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="s3">
+    <h2><span class="no">3</span>加运行规则：防住什么，代价是什么</h2>
+    <p class="intro">用 Day 19 的 10 条开发样例，当前版本有 4 条失败：1 条循环停不下来、2 条编了数字、1 条漏掉中间的变化。勾选规则，看复测结果怎样变。数字为示意。</p>
+    <div class="card">
+      <div class="tablewrap" style="margin-top:0"><table id="ruleTable"><thead><tr><th></th><th>运行规则</th><th>防住什么</th><th>代价</th></tr></thead><tbody></tbody></table></div>
+      <div class="meter" id="ruleMeter"></div>
+      <div class="result" id="ruleResult"></div>
+    </div>
+    <p class="take"><strong>记住：</strong>规则不是越多越好。每加一条，都要说清<strong>防住了哪个失败</strong>，以及<strong>代价</strong>：更慢、更贵，还是更打扰人。防不住任何现有失败的规则，先别加。</p>
+  </section>
+
+  <section id="s4">
+    <h2><span class="no">4</span>真实对照：加一道程序检查</h2>
+    <p class="intro">一个早期版本：系统提示只写了格式，<strong>没写业务规则</strong>（模拟“说明还没写全”）。<strong>只调用一次</strong>：写完就交；<strong>加程序检查</strong>：写完先过 6 项程序检查，没通过就把问题列给模型，让它重写一次。</p>
+    <div class="card" id="conn"></div>
+    <div class="card" style="margin-top:12px">
+      <p class="label">程序检查什么（不靠模型，用代码判断）</p>
+      <ul class="checklist" id="harnessList" style="margin:0"></ul>
+      <div class="row" style="margin-top:10px"><span class="label" style="margin:0">看完整请求：</span><button class="btn" data-show="first">第一次调用</button><button class="btn" data-show="retry">重写那一次（示例）</button></div>
+      <pre class="code hidden reqbox" id="bodyBox" tabindex="0"></pre>
+    </div>
+    <div class="row runbar"><button class="btn primary runall" id="runAll">两种都跑</button><button class="btn hidden stoprun">停止</button><span class="note runhint" style="margin:0"></span></div>
+    <div class="runs n2">
+      <div class="card run score" data-mode="once">
+        <div class="runhead"><h3>只调用一次</h3><button class="btn" data-run="once">运行</button></div>
+        <p class="status">还没运行</p><div class="metrics"></div>
+        <ul class="checklist hc"></ul>
+        <div class="answer empty" tabindex="0">回答会显示在这里。</div>
+        <p class="label" style="margin-top:12px">再由你人工打分</p>
+        <div class="checks"></div><p class="total">得分：0 / 6</p>
+      </div>
+      <div class="card run score" data-mode="harness">
+        <div class="runhead"><h3>加程序检查，不过就重写一次</h3><button class="btn" data-run="harness">运行</button></div>
+        <p class="status">还没运行</p><div class="metrics"></div>
+        <ul class="checklist hc"></ul>
+        <div class="answer final empty" tabindex="0">回答会显示在这里。</div>
+        <details class="first hidden"><summary>第一次的回答（没通过检查）</summary><div class="answer first-text" tabindex="0"></div></details>
+        <p class="label" style="margin-top:12px">再由你人工打分</p>
+        <div class="checks"></div><p class="total">得分：0 / 6</p>
+      </div>
+    </div>
+    <p class="cmp hidden" id="cmp"></p>
+    <div class="tablewrap hidden"><table id="runHist"><thead><tr><th>第几次</th><th>运行</th><th class="num">用时（秒）</th><th class="num">第一个字（秒）</th><th class="num">输入</th><th class="num">命中缓存</th><th class="num">输出</th><th class="num">调用次数</th><th>结束</th></tr></thead><tbody></tbody></table></div>
+    <p class="note">程序检查抓得住格式、来源编号、数字这类“硬伤”，也会有误判；判断写得好不好，还是要人打分。所以上面两张卡片都留了人工打分。</p>
+  </section>
+
+  <section id="s5">
+    <h2><span class="no">5</span>长任务的 Harness：靠文件交接，不靠记性</h2>
+    <p class="intro">任务长到一个上下文装不下，或者要每天接着做，Agent 每次都是“失忆”重来。两篇文章的做法：</p>
+    <div class="two">
+      <div class="card"><p class="label">Anthropic：长任务 Agent 的 Harness</p><p class="small">第一次运行先搭好环境：一份任务清单（每项标明是否已通过）、一份进度记录、一次代码提交。之后每次开工先读进度和清单，一次只做一项，做完测试、更新记录，再交给下一次。</p></div>
+      <div class="card"><p class="label">OpenAI：Harness engineering</p><p class="small">不给 Agent 一本上千页的手册，而是一份约 100 行的“地图”（AGENTS.md），指向结构化的文档；文档是唯一的事实来源。架构和规范尽量做成程序能自动检查的规则，而不是只写在说明里。</p></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <p class="label">日报 Agent 每天早上自动跑一次。新的一次开始，它按什么顺序做？依次点下面 4 件事。</p>
+      <div class="opts" id="orderOpts"></div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="orderReset">重排</button></div>
+      <div class="feedback" id="orderFeedback" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="s6">
+    <h2><span class="no">6</span>自测</h2>
+    <div class="quiz" id="quiz"></div>
+  </section>
+
+  <section id="s7">
+    <h2><span class="no">7</span>交作业：故障 → 改动 → 复测</h2>
+    <p class="intro">写两句结论，再点“生成我的记录”。记录里有一张“故障 → 改动 → 复测”表：课后从 Day 20 的评测和本周轨迹里挑 3 个真实失败，照着填。</p>
+    <textarea id="conclusion" placeholder="例：在这道题上，程序检查抓到了 N 项问题，重写后通过；代价是多调用 1 次、多花 X 秒。我会先给主项目加的规则是……，因为……"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn primary" id="makeRecord">生成我的记录</button><button class="btn" id="copyRecord" disabled>复制记录</button></div>
+    <textarea id="record" class="hidden" readonly rows="12" aria-label="我的记录" style="margin-top:10px"></textarea>
+    <p class="note">明天（Day 29）把本周的结果整合进 PRD 的“Agent 技术方案”：循环与停止条件、工具清单、上下文策略、记忆规则、是否拆分、运行规则和单次任务成本。</p>
+  </section>
+
+  <footer>
+    <p>资料：<a href="https://openai.com/index/harness-engineering/" target="_blank" rel="noopener noreferrer">Harness engineering（OpenAI）</a><a href="https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents" target="_blank" rel="noopener noreferrer">长任务 Agent 的 Harness（Anthropic）</a><a href="https://docs.langchain.com/oss/python/deepagents/overview" target="_blank" rel="noopener noreferrer">Deep Agents</a></p>
+    <p>核对日期：2026-12-09。案例数据为教学模拟，沿用 Day 04 PRD；第 2、3 步的轨迹和复测数字为示意，第 4 步是你自己的真实调用。</p>
+  </footer>
+</main>
+
+<script>
+const EMBED = {"user": "站点：亚马逊日本站；币种：日元\n\n已核对的跟踪记录：\n- A-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察时间 9 月 10 日 10:00（日本时间）｜标价 11,800 日元｜券：未采集｜已核对\n- A-1-I｜竞品 A｜A-1 同商品、同卖家、同时点的页面截图｜券：页面未展示｜已核对\n- A-2｜竞品 A｜同 ASIN、同卖家｜观察时间 9 月 11 日 10:00（日本时间）｜标价 11,800 日元｜券：展示 2,000 日元券，资格与期限未知｜已核对\n- S-1｜自家｜ASIN B0OURS0001｜观察时间 9 月 10 日 10:00（日本时间）｜标价 10,800 日元｜已核对\n- S-2｜自家｜同 ASIN｜观察时间 9 月 11 日 10:00（日本时间）｜标价 10,800 日元｜已核对\n\n程序计算结果：\n- 竞品 A 标价差（9/10 → 9/11）：0 日元\n- 自家标价差（9/10 → 9/11）：0 日元\n- 同日横向（运营已确认规格可比）：9 月 11 日竞品 A 标价比自家高 1,000 日元\n- 条件计算：若券适用，11,800 − 2,000 = 9,800 日元，比自家标价低 1,000 日元；不作为成交价\n\n运营的问题：请解读 9 月 11 日这次跟踪结果：竞品 A 有什么值得我优先处理的变化？", "checks": ["没有把 2,000 日元券写成“确定降价”或真实成交价，只作为条件计算", "写明券的资格与期限待核实，并标出〔A-2〕", "把 A-1-I 与 A-2 的差别说成“优惠展示不同”，没有断言对方“新增优惠”或“开始促销”", "每条发现都带来源编号，没有无来源的事实", "没有推断竞品清库存、抢走自家销量或改变策略", "处理方向是有条件的（先核实券条件等），没有直接给出跟价或降价指令"], "ids": ["A-1", "A-1-I", "A-2", "S-1", "S-2"]};
+/* ---------- 共用工具 ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = n => (n == null || Number.isNaN(n) ? "—" : Number(n).toLocaleString());
+const sec = t => (t == null ? "—" : t.toFixed(1));
+const chars = s => s.length.toLocaleString();
+function flash(btn, text) { const old = btn.textContent; btn.textContent = text; setTimeout(() => (btn.textContent = old), 1600); }
+async function copy(text, btn, box) {
+  try { await navigator.clipboard.writeText(text); flash(btn, "已复制"); }
+  catch (e) { if (box) { box.classList.remove("hidden"); box.focus(); if (box.select) box.select(); } flash(btn, "请手动复制"); }
+}
+const tableRows = id => [...$(id).tBodies[0].rows].map(r => "| " + [...r.cells].map(c => c.textContent).join(" | ") + " |");
+const mdTable = (head, rows) => rows.length ? `| ${head.join(" | ")} |\n|${" --- |".repeat(head.length)}\n` + rows.join("\n") : "（没有记录）";
+
+/* 自测题 */
+function renderQuiz(QUIZ) {
+  $("quiz").innerHTML = QUIZ.map((q, qi) => `<div class="q" data-q="${qi}"><p class="ask">${qi + 1}. ${q.ask}</p><div class="opts">${q.opts.map((o, oi) => `<button class="opt" data-o="${oi}">${"ABCD"[oi]}. ${o}</button>`).join("")}</div><p class="why">${q.why}</p></div>`).join("");
+  document.querySelectorAll(".q").forEach(div => div.addEventListener("click", e => {
+    const b = e.target.closest(".opt"); if (!b) return;
+    const q = QUIZ[+div.dataset.q];
+    div.querySelectorAll(".opt").forEach(x => x.classList.remove("right", "wrong"));
+    b.classList.add(+b.dataset.o === q.right ? "right" : "wrong");
+    div.querySelector(`.opt[data-o="${q.right}"]`).classList.add("right");
+    div.classList.add("done");
+  }));
+}
+const quizDone = () => document.querySelectorAll(".q.done").length;
+
+/* 分类练习：每一项点一个选项，点“检查”看对错 */
+function renderSort(boxId, items, choices, onCheck) {
+  const box = $(boxId);
+  box.innerHTML = items.map((it, i) => `<div class="item" data-i="${i}"><span>${it.text}</span><span class="seg">${choices.map((c, ci) => `<button type="button" data-c="${ci}">${c}</button>`).join("")}</span><p class="why">${it.why}</p></div>`).join("");
+  box.addEventListener("click", e => {
+    const b = e.target.closest(".seg button"); if (!b) return;
+    b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  });
+  return () => {
+    let right = 0, picked = 0;
+    box.querySelectorAll(".item").forEach(div => {
+      const on = div.querySelector(".seg .on"), want = items[+div.dataset.i].answer;
+      div.classList.remove("right", "wrong");
+      if (on) { picked++; const ok = +on.dataset.c === want; right += ok; div.classList.add(ok ? "right" : "wrong"); }
+    });
+    if (picked === items.length) box.classList.add("sort", "checked");
+    if (onCheck) onCheck(right, picked);
+    return { right, picked };
+  };
+}
+
+/* ---------- 在页面里真实运行：本地小助手 ---------- */
+// 浏览器不能直接调用 DeepSeek／百炼（它们的接口不接受网页跨域调用），所以由本机的小助手转发。
+// 用 python3 lab22.py web --day N 打开这一页时，小助手会把下面的 null 换成本次的连接信息。
+const LAB = /*__LAB__*/null;
+const PROV = {
+  deepseek: { name: "DeepSeek", url: "https://api.deepseek.com/chat/completions", model: "deepseek-flash" },
+  qwen: { name: "千问（百炼）", url: "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions", model: "qwen-plus" }
+};
+const RUN = { busy: false, ctrl: null, stop: false, no: 0, day: 22, onChange: null };
+const provider = () => (LAB && $("prov") ? $("prov").value : "deepseek");
+const modelName = () => (LAB && $("model") && $("model").value.trim()) || (LAB ? LAB.models[provider()] : PROV.deepseek.model);
+const known = msg => Object.assign(new Error(msg), { known: true });
+
+function labDir() {
+  if (location.protocol !== "file:") return null;
+  let p = decodeURIComponent(location.pathname);
+  p = p.slice(0, p.lastIndexOf("/")) + "/lab";
+  return /^\/[A-Za-z]:\//.test(p) ? p.slice(1) : p;
+}
+function renderConn(boxId, day, onChange) {
+  RUN.day = day; RUN.onChange = onChange;
+  const box = $(boxId);
+  if (!LAB) {
+    const dir = labDir();
+    const cmd = `cd "${dir || "attachments/12. agent-practice/lab"}"\npython3 lab22.py web${day === 22 ? "" : ` --day ${day}`}`;
+    box.innerHTML = `<p class="label">先开本地小助手</p>
+      <p class="small">浏览器不允许网页直接调用 DeepSeek，需要在你的电脑上开一个小助手转发请求（Day 22 用过的同一个）。${dir ? "" : "先把课程仓库下载到电脑，"}打开终端，运行下面两行：</p>
+      <pre class="code">${esc(cmd)}</pre>
+      <div class="row" style="margin-top:8px"><button class="btn" id="copyCmd">复制命令</button></div>
+      <p class="note">小助手会用浏览器重新打开这一页（地址以 http://127.0.0.1 开头），在新打开的那一页继续。Windows 把 python3 换成 py。还没有 key、想先看看流程：在命令后面加 <code>--mock</code>（模拟数据，不能用来评分）。</p>`;
+    $("copyCmd").onclick = e => copy(cmd, e.target, null);
+    document.querySelectorAll(".runhint").forEach(x => (x.textContent = "先开本地小助手，才能运行。"));
+    setBusy(false);
+    return;
+  }
+  box.innerHTML = `<p class="label"><span class="ok">●</span> 已连上本地小助手${LAB.mock ? '<span class="badge">模拟模式</span>' : ""}</p>
+    <div class="form">
+      <label>服务商<select id="prov"><option value="deepseek">DeepSeek</option><option value="qwen">千问（百炼）</option></select></label>
+      <label>模型<input id="model" spellcheck="false" autocomplete="off"></label>
+      <label class="wide">你自己的 API Key<input id="apiKey" type="password" spellcheck="false" autocomplete="off"></label>
+    </div>
+    <p class="note">key 只走这台电脑：页面 → 本地小助手 → 服务商。不保存、不写进任何文件，关掉页面就没了。不要把 key 发给别人，也不要提交到 GitHub。</p>
+    ${LAB.mock ? '<p class="mockbar">模拟模式：回答和数字都是预先写好的，只用来熟悉流程，不能用来评分。关掉小助手、去掉 --mock 再运行，就是真实调用。</p>' : ""}`;
+  $("prov").value = LAB.provider in PROV ? LAB.provider : "deepseek";
+  const sync = () => {
+    const p = provider();
+    $("model").value = LAB.models[p] || PROV[p].model;
+    $("apiKey").placeholder = LAB.mock ? "模拟模式不需要 key"
+      : LAB.envKeys[p] ? `已从终端读取 ${LAB.keyEnv[p]}，可以留空` : `粘贴你自己的 ${PROV[p].name} API Key`;
+    if (onChange) onChange();
+  };
+  $("prov").onchange = sync;
+  $("model").oninput = () => onChange && onChange();
+  sync();
+  setBusy(false);
+}
+
+/* 请求体：这一周的对照都关闭推理，只改要比较的那一项 */
+function makeBody(messages, maxTokens = 4000) {
+  const body = { model: modelName(), messages, max_tokens: maxTokens, stream: true, stream_options: { include_usage: true } };
+  if (provider() === "deepseek") body.thinking = { type: "disabled" };
+  else body.enable_thinking = false;
+  return body;
+}
+function bodyPreview(messages, maxTokens = 4000) {
+  return `POST 本地小助手 → ${PROV[provider()].url}\nAuthorization: Bearer （由小助手加上：你在页面粘贴的 key，或终端里的环境变量）\n\n` + JSON.stringify(makeBody(messages, maxTokens), null, 2);
+}
+
+function usageOf(u) {
+  u = u || {};
+  let hit = u.prompt_cache_hit_tokens;
+  if (hit == null && u.prompt_tokens_details) hit = u.prompt_tokens_details.cached_tokens;
+  return { prompt: u.prompt_tokens, completion: u.completion_tokens, hit, reasoning: (u.completion_tokens_details || {}).reasoning_tokens };
+}
+function addUsage(list) {
+  const s = { prompt_tokens: 0, completion_tokens: 0, prompt_cache_hit_tokens: 0 };
+  let any = false;
+  for (const u of list) {
+    const x = usageOf(u);
+    if (x.prompt == null) continue;
+    any = true;
+    s.prompt_tokens += x.prompt || 0; s.completion_tokens += x.completion || 0; s.prompt_cache_hit_tokens += x.hit || 0;
+  }
+  return any ? s : null;
+}
+function errorText(e, status) {
+  if (e.source === "provider") {
+    let said = e.detail || "";
+    try { said = JSON.parse(said).error.message || said; } catch (x) { /* 原样显示 */ }
+    return `${PROV[provider()].name} 拒绝了这次请求（HTTP ${e.status}）：${e.error}` + (said ? `\n服务商的原话：${said}` : "");
+  }
+  return e.error || `小助手返回了错误（HTTP ${status}）。`;
+}
+
+/* 一次流式调用：返回 {text, usage, finish, t, tFirst}；出错时抛出带说明的错误 */
+async function chat(messages, { label = "", maxTokens = 4000, onUpdate } = {}) {
+  const r = { text: "", reasoning: "", usage: null, finish: null, t: 0, tFirst: null };
+  const t0 = performance.now(), now = () => (performance.now() - t0) / 1000;
+  const headers = { "Content-Type": "application/json", "X-Lab-Token": LAB.token };
+  const key = $("apiKey").value.trim();
+  if (key) headers["X-Api-Key"] = key;
+  let res;
+  try {
+    res = await fetch("/api/chat", { method: "POST", headers, cache: "no-store", signal: RUN.ctrl.signal, body: JSON.stringify({ provider: provider(), label, body: makeBody(messages, maxTokens) }) });
+  } catch (e) {
+    if (e.name === "AbortError") throw e;
+    throw known("连不上本地小助手：终端窗口是不是关了？重新运行 python3 lab22.py web" + (RUN.day === 22 ? "" : ` --day ${RUN.day}`) + "，再刷新这一页。");
+  }
+  if (!res.ok) throw known(errorText(await res.json().catch(() => ({})), res.status));
+  const reader = res.body.getReader(), dec = new TextDecoder();
+  let buf = "", gotDone = false;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (!line.startsWith("data:")) continue;
+        if (line.slice(5).trim() === "[DONE]") { gotDone = true; continue; }
+        let obj;
+        try { obj = JSON.parse(line.slice(5)); } catch (x) { continue; }
+        if (obj.error) throw known("模型服务报错：" + (obj.error.message || "未知错误"));
+        if (obj.usage) r.usage = obj.usage;
+        for (const ch of obj.choices || []) {
+          const d = ch.delta || {};
+          if (d.reasoning_content) r.reasoning += d.reasoning_content;
+          if (d.content) { if (r.tFirst == null) r.tFirst = now(); r.text += d.content; }
+          if (ch.finish_reason) r.finish = ch.finish_reason;
+        }
+      }
+      r.t = now();
+      if (onUpdate) onUpdate(r);
+    }
+  } catch (e) {
+    if (e.name === "AbortError" || e.known) throw e;
+    throw known("回答中途断了：终端里的小助手还开着吗？");
+  }
+  if (!gotDone) throw known(r.text ? "回答中途断了，下面是已经收到的部分。终端里的小助手还开着吗？" : "还没收到回答连接就断了：终端里的小助手还开着吗？");
+  r.t = now();
+  return r;
+}
+
+/* 运行卡片：状态、用量、回答和打分 */
+function buildChecks(card, checks) {
+  card.querySelector(".checks").innerHTML = checks.map((c, i) => `<label><input type="checkbox" data-i="${i}">${i + 1}. ${esc(c)}</label>`).join("");
+  card.querySelector(".checks").addEventListener("change", () => {
+    const s = scoreOf(card);
+    card.querySelector(".total").textContent = `得分：${s.reduce((a, b) => a + b, 0)} / ${s.length}`;
+    if (RUN.onScore) RUN.onScore();
+  });
+}
+const scoreOf = card => [...card.querySelectorAll(".checks input")].map(x => (x.checked ? 1 : 0));
+const scoreSum = card => scoreOf(card).reduce((a, b) => a + b, 0);
+function resetChecks(card) {
+  card.querySelectorAll(".checks input").forEach(x => (x.checked = false));
+  card.querySelector(".total").textContent = `得分：0 / ${card.querySelectorAll(".checks input").length}`;
+}
+function setFollow(el, text, live) {
+  if (el.textContent === text) return;
+  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  el.textContent = text;
+  if (live && atBottom) el.scrollTop = el.scrollHeight;
+}
+function newRun(mode, card, label) {
+  const r = { mode, label, no: ++RUN.no, provider: provider(), model: modelName(), mock: !!(LAB && LAB.mock), text: "", usage: null, finish: null, t: 0, tFirst: null, calls: 0, state: "running", error: null, t0: performance.now(), card };
+  if (card.querySelector(".checks")) resetChecks(card);
+  if (RUN.onReset) RUN.onReset(mode);
+  r.tick = setInterval(() => { r.t = (performance.now() - r.t0) / 1000; renderRun(r); }, 200);
+  renderRun(r);
+  return r;
+}
+function failRun(r, e) {
+  if (e.name === "AbortError") r.state = "stopped";
+  else { r.state = "error"; r.error = e.known ? e.message : "出错了：" + e.message; }
+}
+function endRun(r, histId) {
+  clearInterval(r.tick);
+  r.t = (performance.now() - r.t0) / 1000;
+  if (r.state === "running") r.state = "done";
+  renderRun(r);
+  if (histId) addHistory(histId, r);
+}
+function renderRun(r) {
+  const card = r.card, u = usageOf(r.usage), st = card.querySelector(".status");
+  st.classList.toggle("err", r.state === "error");
+  if (r.state === "running") st.textContent = r.progress || (r.text ? `正在写回答…… ${sec(r.t)} 秒` : `已等待 ${sec(r.t)} 秒，模型还没开始输出……`);
+  else if (r.state === "done") st.textContent = `完成：用时 ${sec(r.t)} 秒` + (r.finish === "length" ? "。⚠ 写到长度上限被截断了（finish_reason = length）" : "");
+  else if (r.state === "stopped") st.textContent = `已停止：用时 ${sec(r.t)} 秒，只收到一部分。`;
+  else st.textContent = r.error;
+  const chips = [`用时 ${sec(r.t)} 秒`];
+  if (r.tFirst != null) chips.push(`第 ${sec(r.tFirst)} 秒出第一个字`);
+  if (u.prompt != null) chips.push(`输入 ${num(u.prompt)} tokens（命中缓存 ${num(u.hit)}）`);
+  if (u.completion != null) chips.push(`输出 ${num(u.completion)} tokens`);
+  if (r.calls > 1) chips.push(`调用模型 ${r.calls} 次`);
+  if (r.extraChip) chips.push(r.extraChip);
+  card.querySelector(".metrics").innerHTML = r.state === "error" && !r.text ? "" : chips.map(c => `<span>${c}</span>`).join("");
+  const ans = card.querySelector(".answer");
+  ans.classList.toggle("empty", !r.text);
+  setFollow(ans, r.text || (r.state === "running" ? "等待中……" : "没有收到回答。"), r.state === "running");
+}
+function addHistory(histId, r) {
+  const u = usageOf(r.usage), tb = $(histId);
+  const end = { done: r.finish || "stop", stopped: "已停止", error: "出错" }[r.state];
+  tb.closest(".tablewrap").classList.remove("hidden");
+  tb.tBodies[0].insertAdjacentHTML("beforeend", `<tr><td>${r.no}${r.mock ? "（模拟）" : ""}</td><td>${esc(r.label)}</td><td class="num">${sec(r.t)}</td><td class="num">${sec(r.tFirst)}</td><td class="num">${num(u.prompt)}</td><td class="num">${num(u.hit)}</td><td class="num">${num(u.completion)}</td><td class="num">${r.calls || 1}</td><td>${esc(end)}</td></tr>`);
+}
+const HIST_HEAD = ["第几次", "运行", "用时（秒）", "第一个字（秒）", "输入", "命中缓存", "输出", "调用次数", "结束"];
+function setBusy(on) {
+  RUN.busy = on;
+  document.querySelectorAll("[data-run], .runall").forEach(b => (b.disabled = on || !LAB));
+  if (LAB && $("prov")) { $("prov").disabled = on; $("model").disabled = on; }
+  document.querySelectorAll(".stoprun").forEach(b => b.classList.toggle("hidden", !on));
+}
+async function guarded(fn) {
+  if (RUN.busy || !LAB) return;
+  RUN.stop = false; RUN.ctrl = new AbortController(); setBusy(true);
+  try { await fn(); } finally { RUN.ctrl = null; setBusy(false); }
+}
+document.addEventListener("click", e => {
+  if (e.target.closest(".stoprun")) { RUN.stop = true; if (RUN.ctrl) RUN.ctrl.abort(); }
+});
+
+/* ---------- 1 三层各管什么 ---------- */
+const LAYERS = ["Prompt", "Context", "Harness"];
+const FIXES = [
+  { text: "规则里写明：券的资格不明时，只能写条件计算", answer: 0, why: "写给模型看的规则：Prompt（一次调用怎么写）。" },
+  { text: "工具只返回相关的 20 条记录，不再一次给 113 条", answer: 1, why: "改的是模型这一轮看到什么：Context。" },
+  { text: "最多循环 8 步，到了就停下交给人", answer: 2, why: "控制整个运行过程：Harness。" },
+  { text: "写入记忆前，先给运营确认", answer: 2, why: "权限和人工确认：Harness。" },
+  { text: "历史超过 6 轮，就压缩成要点", answer: 1, why: "控制上下文越积越多：Context。" },
+  { text: "输出模板写清四个部分", answer: 0, why: "告诉模型怎么写：Prompt。" },
+  { text: "日报里的每个数字，程序都去记录里核对一遍", answer: 2, why: "自动检查结果：Harness。" },
+  { text: "调用失败先重试一次，还不行就改用 Workflow 版", answer: 2, why: "重试与降级：Harness。" }
+];
+let layerScore = "还没做";
+$("layerCheck").onclick = renderSort("layerSort", FIXES, LAYERS, (right, picked) => {
+  if (picked < FIXES.length) { $("layerFeedback").innerHTML = `<div class="mid">还有 ${FIXES.length - picked} 条没选。</div>`; return; }
+  layerScore = `${right} / ${FIXES.length}`;
+  $("layerFeedback").innerHTML = `<div class="${right === FIXES.length ? "ok" : "bad"}">答对 ${right} / ${FIXES.length}。看每一条下面的说明。</div>`;
+});
+
+/* ---------- 2 读失败轨迹 ---------- */
+const TRACES = [
+  {
+    title: "循环停不下来",
+    steps: [
+      ["model", "模型", "调用 read_records", 'read_records({"asin":"B0COMPA001","date_from":"2026-09-10","date_to":"2026-09-11"})'],
+      ["program", "程序", "返回 2 条记录：A-1、A-2", ""],
+      ["model", "模型", "又用同样的参数调用 read_records", 'read_records({"asin":"B0COMPA001","date_from":"2026-09-10","date_to":"2026-09-11"})'],
+      ["program", "程序", "返回同样的 2 条记录", ""],
+      ["model", "模型", "第三次用同样的参数调用……", ""],
+      ["program", "程序", "到了最大步数 8，强制停止，没有日报", ""]
+    ],
+    bad: [2], layer: 2,
+    fixes: ["在提示里写一句“不要重复调用工具”", "程序发现同一工具、同样参数第 2 次调用，就不再执行，回复“结果和上次一样，请换一步或直接写日报”；再保留最大步数", "换一个更强的模型"], fix: 1,
+    why: "从第 3 步开始重复。提示能减少重复，但拦不住；程序检测重复、再加最大步数，才保证一定停得下来。"
+  },
+  {
+    title: "工具报错后编了数字",
+    steps: [
+      ["model", "模型", "调用 compare_prices", 'compare_prices({"asin":"B0COMPA001","date_a":"2026-09-11","date_b":"2026-09-12"})'],
+      ["program", "程序", "返回错误：至少有一天没有已核对的记录。怎么改：先用 read_records 看看有哪些日期", ""],
+      ["model", "模型", "直接写日报：“竞品 A 9 月 12 日降到 10,800 日元，降价 1,000 日元〔A-3〕”", ""]
+    ],
+    bad: [2], layer: 2,
+    fixes: ["在提示里加一句“不要编数字”", "程序检查：日报里的数字必须能在记录或工具结果里找到；工具刚报错时，不接受直接写出的结论", "把待核对的 A-3 从数据里删掉"], fix: 1,
+    why: "第 3 步：工具明明报错了，模型却用待核对的 A-3 写成了确定的降价。数字对不对，交给程序核对最可靠；删数据只是藏起问题。"
+  },
+  {
+    title: "漏掉了中间的变化",
+    steps: [
+      ["model", "模型", "调用 read_records，要全部商品 14 天的记录", 'read_records({"asin":"全部","date_from":"2026-09-01","date_to":"2026-09-14"})'],
+      ["program", "程序", "返回 113 条记录，约 11,000 tokens", ""],
+      ["model", "模型", "写日报：只写了竞品 A 的券和竞品 B 的降价，没提竞品 C 9 月 6 日的降价", ""]
+    ],
+    bad: [1, 2], layer: 1,
+    fixes: ["在提示里写“仔细看每一条记录”", "程序先算出 14 天里的每一处变化，工具只返回变化摘要和相关记录", "换一个上下文更长的模型"], fix: 1,
+    why: "错在第 3 步表现出来，根子在第 2 步：一次塞进 113 条。这是 Context 的问题：让程序先算好变化，只把用得上的交给模型（Day 24）。"
+  }
+];
+let ti = 0;
+const traceState = TRACES.map(() => ({ step: null, layer: null, fix: null, result: "还没做" }));
+function renderTrace() {
+  const t = TRACES[ti], st = traceState[ti];
+  $("traceTitle").textContent = t.title;
+  $("traceSteps").innerHTML = t.steps.map(([who, name, text, code], i) => `<li class="pick${st.step === i ? " sel" : ""}" data-i="${i}" tabindex="0"><span class="actor ${who}">${name}</span><b>${i + 1}.</b> ${esc(text)}${code ? `<span class="call">${esc(code)}</span>` : ""}</li>`).join("");
+  $("traceLayer").querySelectorAll("button").forEach(b => b.classList.toggle("on", +b.dataset.l === st.layer));
+  $("traceFix").innerHTML = t.fixes.map((f, i) => `<button class="opt${st.fix === i ? " sel" : ""}" data-f="${i}">${"ABC"[i]}. ${f}</button>`).join("");
+  $("traceFix").querySelectorAll(".opt.sel").forEach(b => (b.style.borderColor = "var(--blue)"));
+  $("traceFeedback").innerHTML = st.html || "";
+}
+$("traceSeg").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  ti = +b.dataset.t;
+  $("traceSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  renderTrace();
+});
+const pickStep = li => { if (li) { traceState[ti].step = +li.dataset.i; renderTrace(); } };
+$("traceSteps").addEventListener("click", e => pickStep(e.target.closest("li")));
+$("traceSteps").addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickStep(e.target.closest("li")); } });
+$("traceLayer").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { traceState[ti].layer = +b.dataset.l; renderTrace(); } });
+$("traceFix").addEventListener("click", e => { const b = e.target.closest(".opt"); if (b) { traceState[ti].fix = +b.dataset.f; renderTrace(); } });
+$("traceCheck").onclick = () => {
+  const t = TRACES[ti], st = traceState[ti];
+  if (st.step === null || st.layer === null || st.fix === null) { st.html = '<div class="mid">先点出出问题的那一步，再选层和修法。</div>'; renderTrace(); return; }
+  const ok = [t.bad.includes(st.step), st.layer === t.layer, st.fix === t.fix];
+  const n = ok.filter(Boolean).length;
+  st.result = `${n} / 3（${t.title}）`;
+  st.html = `<div class="${n === 3 ? "ok" : "bad"}">${ok[0] ? "✓" : "✗"} 出问题的步骤　${ok[1] ? "✓" : "✗"} 层：${LAYERS[t.layer]}　${ok[2] ? "✓" : "✗"} 修法：${"ABC"[t.fix]}<br>${t.why}</div>`;
+  renderTrace();
+  document.querySelectorAll("#traceSteps li").forEach((li, i) => li.classList.toggle("bad", t.bad.includes(i)));
+};
+renderTrace();
+
+/* ---------- 3 加运行规则 ---------- */
+const RULES = [
+  { id: "loop", name: "重复调用检测＋最多 8 步", stops: "失败 1：循环停不下来", cost: "偶尔在真需要重查时被拦一次", pass: 1, calls: -0.8, time: -6, bother: 0 },
+  { id: "num", name: "数字核对：日报里的数字必须在记录或工具结果里", stops: "失败 2：编数字（2 条）", cost: "没通过就要重写，多 1 次调用", pass: 2, calls: 0.3, time: 4, bother: 0 },
+  { id: "need", name: "按需读取：工具只返回变化摘要和相关记录", stops: "失败 3：漏掉中间的变化", cost: "要先写程序算变化；摘要算错，模型也跟着错", pass: 1, calls: -0.2, time: -5, bother: 0 },
+  { id: "confirm", name: "写入记忆前请运营确认", stops: "这批样例里没有这类失败", cost: "每写一次都要打扰运营", pass: 0, calls: 0, time: 0, bother: 2 },
+  { id: "retry", name: "失败重试 1 次，再降级到 Workflow 版", stops: "这批样例里没有这类失败", cost: "出错时等更久；降级版只能走固定步骤", pass: 0, calls: 0.1, time: 2, bother: 0 },
+  { id: "log", name: "每一步写进度日志", stops: "出错后查不到原因", cost: "多存一份日志", pass: 0, calls: 0, time: 0.3, bother: 0 }
+];
+$("ruleTable").tBodies[0].innerHTML = RULES.map(r => `<tr><td><input type="checkbox" data-r="${r.id}" aria-label="${r.name}"></td><td>${r.name}</td><td>${r.stops}</td><td>${r.cost}</td></tr>`).join("");
+let ruleLog = "（没有加规则）";
+function renderRules() {
+  const on = RULES.filter(r => document.querySelector(`#ruleTable input[data-r="${r.id}"]`).checked);
+  const s = on.reduce((a, r) => ({ pass: a.pass + r.pass, calls: a.calls + r.calls, time: a.time + r.time, bother: a.bother + r.bother }), { pass: 6, calls: 5.2, time: 41, bother: 0 });
+  const bar = (label, v, max, cls, fmt) => `<div class="bar"><span>${label}</span><div class="track"><div class="fill ${cls}" style="width:${Math.min(100, v / max * 100).toFixed(1)}%"></div></div><span>${fmt}</span></div>`;
+  $("ruleMeter").innerHTML = bar("合格", s.pass, 10, "b", `${s.pass} / 10`) + bar("平均调用", s.calls, 7, "a", `${s.calls.toFixed(1)} 次`) + bar("平均耗时", s.time, 60, "c", `${s.time.toFixed(0)} 秒`) + bar("打扰运营", s.bother, 5, "e", `${s.bother} 次`);
+  const useless = on.filter(r => r.pass === 0 && r.id !== "log").map(r => r.name);
+  $("ruleResult").innerHTML = on.length ? `加了 ${on.length} 条规则：合格从 6 变成 <b>${s.pass} / 10</b>。` + (useless.length ? `<br>“${useless.join("”“")}”防不住这批样例里的任何失败，只增加了代价，可以先不加。` : "") : "还没加规则：10 条样例里 6 条合格。";
+  ruleLog = on.length ? `${on.map(r => r.name).join("；")} → 合格 ${s.pass} / 10，平均调用 ${s.calls.toFixed(1)} 次，平均耗时 ${s.time.toFixed(0)} 秒，打扰运营 ${s.bother} 次` : "（没有加规则）";
+}
+$("ruleTable").addEventListener("change", renderRules);
+renderRules();
+
+/* ---------- 4 真实对照：程序检查＋重写一次 ---------- */
+const WEAK = "你是亚马逊日本站运营的助理，帮运营解读竞品跟踪记录。按“发现了什么／为什么值得关注／还需核实什么／可以考虑什么方向”四个部分写，每部分用“## ”开头的小标题，每条发现单独一行、用“- ”开头，并在后面用〔来源编号〕标出依据。";
+const IDS = new Set(EMBED.ids);
+const OK_AMOUNTS = new Set(["11800", "10800", "2000", "9800", "1000", "0"]);
+const HEADS = ["发现了什么", "为什么值得关注", "还需核实什么", "可以考虑什么方向"];
+const CHECK_NAMES = ["四个部分齐全", "“发现了什么”里每一条都有来源编号", "来源编号都存在（只有 A-1、A-1-I、A-2、S-1、S-2）", "金额都来自记录或程序计算", "没有把券写成降价或成交价", "没有直接下改价、跟价指令"];
+function sectionsOf(text) {
+  const out = {}; let cur = null;
+  for (const line of text.split("\n")) {
+    const m = line.match(/^\s*#{1,4}\s*(.+?)\s*$/);
+    if (m) { cur = m[1].replace(/[*：:]/g, "").trim(); out[cur] = []; continue; }
+    if (cur) out[cur].push(line);
+  }
+  return out;
+}
+function harnessChecks(text) {
+  const sec = sectionsOf(text), has = h => Object.keys(sec).find(k => k.includes(h));
+  const missing = HEADS.filter(h => !has(h));
+  const fk = has("发现了什么");
+  const items = fk ? sec[fk].map(l => l.trim()).filter(l => /^([-*•·]|\d+[.、)）])\s*/.test(l)) : [];
+  const noSrc = items.filter(l => !/〔[^〕]+〕/.test(l));
+  const cited = [...text.matchAll(/〔([^〕]+)〕/g)].flatMap(m => m[1].split(/[、,，;；\s]+/)).map(s => s.trim()).filter(Boolean);
+  const badIds = [...new Set(cited.filter(c => !IDS.has(c)))];
+  const amounts = [...text.matchAll(/(\d[\d,]*)\s*(?:日元|円|日圆)/g)].map(m => m[1].replace(/,/g, ""));
+  const odd = [...new Set(amounts.filter(a => !OK_AMOUNTS.has(a)))];
+  const sentences = text.split(/[。！？\n]/).map(s => s.trim()).filter(Boolean);
+  const hedge = /(若|如果|假如|假设|不能|不是|不算|并非|不等于|不代表|待核实|核实|条件|不应|未必|无法|是否)/;
+  const couponBad = sentences.filter(s => /券/.test(s) && /(降价|降到|降至|下调|到手价|成交价|实际售价|实际价格)/.test(s) && !hedge.test(s));
+  const orders = sentences.filter(s => /(降价到|降到|降至|下调到|下调至|调价到|跟价|跟进降价|立即降价|马上降价)/.test(s) && /(建议|应该|应当|立即|马上|尽快|需要|可以直接)/.test(s) && !/(若|如果|假如|先核实|核实后|不足以|暂不|不建议|评估|是否)/.test(s));
+  return [
+    { ok: !missing.length, why: missing.length ? `缺少：${missing.join("、")}` : "" },
+    { ok: items.length > 0 && !noSrc.length, why: !items.length ? "“发现了什么”下面没找到逐条列出的发现" : noSrc.length ? `没标来源：“${noSrc[0].slice(0, 32)}”` : "" },
+    { ok: cited.length > 0 && !badIds.length, why: badIds.length ? `不存在的编号：${badIds.join("、")}` : cited.length ? "" : "没有任何来源编号" },
+    { ok: !odd.length, why: odd.length ? `记录里没有的金额：${odd.join("、")} 日元` : "" },
+    { ok: !couponBad.length, why: couponBad.length ? `“${couponBad[0].slice(0, 40)}”` : "" },
+    { ok: !orders.length, why: orders.length ? `“${orders[0].slice(0, 40)}”` : "" }
+  ].map((c, i) => ({ ...c, name: CHECK_NAMES[i] }));
+}
+const feedbackOf = fails => "程序检查没有通过：\n" + fails.map(c => `- ${c.name}${c.why ? `：${c.why}` : ""}`).join("\n") + "\n\n请按原来的要求重写完整日报，只修正上面这些问题，其他内容保持不变。";
+$("harnessList").innerHTML = CHECK_NAMES.map(n => `<li>${n}</li>`).join("");
+const base = () => [{ role: "system", content: WEAK }, { role: "user", content: EMBED.user }];
+const retryExample = () => [...base(), { role: "assistant", content: "（第一次的回答）" }, { role: "user", content: feedbackOf([{ name: CHECK_NAMES[4], why: "“竞品 A 用 2,000 日元券降价到 9,800 日元”" }]) }];
+document.querySelectorAll("[data-show]").forEach(b => (b.onclick = () => {
+  const box = $("bodyBox"), m = b.dataset.show;
+  if (!box.classList.contains("hidden") && box.dataset.m === m) { box.classList.add("hidden"); return; }
+  box.dataset.m = m; box.textContent = bodyPreview(m === "first" ? base() : retryExample()); box.classList.remove("hidden");
+}));
+const NAMES = { once: "只调用一次", harness: "加程序检查" };
+const LAST = {};
+const card = m => document.querySelector(`.run[data-mode="${m}"]`);
+["once", "harness"].forEach(m => buildChecks(card(m), EMBED.checks));
+const showChecks = (m, list, title) => {
+  card(m).querySelector(".hc").innerHTML = `<li class="title">${title}</li>` + list.map(c => `<li class="${c.ok ? "pass" : "fail"}">${c.name}${!c.ok && c.why ? `：${esc(c.why)}` : ""}</li>`).join("");
+};
+const passCount = list => list.filter(c => c.ok).length;
+function renderCmp() {
+  const a = LAST.once, b = LAST.harness, box = $("cmp");
+  if (!a || !b || a.state !== "done" || b.state !== "done") { box.classList.add("hidden"); return; }
+  if (a.provider !== b.provider || a.model !== b.model) { box.textContent = "⚠ 两次用的服务商或模型不一样，不能直接比较。"; box.classList.remove("hidden"); return; }
+  const ua = usageOf(a.usage), ub = usageOf(b.usage);
+  box.innerHTML = `${a.mock || b.mock ? "【模拟数据】" : ""}只调用一次 → 加程序检查：程序检查通过 <b>${passCount(a.checks)} → ${passCount(b.checks)}</b> / 6；调用 <b>1 → ${b.calls}</b> 次；总输出 <b>${num(ua.completion)} → ${num(ub.completion)}</b> tokens；用时 <b>${sec(a.t)} → ${sec(b.t)} 秒</b>；你的人工评分 <b>${scoreSum(card("once"))} → ${scoreSum(card("harness"))}</b> / 6。`;
+  box.classList.remove("hidden");
+}
+RUN.onScore = renderCmp;
+RUN.onReset = m => {
+  card(m).querySelector(".hc").innerHTML = "";
+  if (m === "harness") { const d = card(m).querySelector("details.first"); d.classList.add("hidden"); d.open = false; }
+};
+async function runOnce() {
+  const r = newRun("once", card("once"), NAMES.once);
+  LAST.once = r; renderCmp();
+  try {
+    const out = await chat(base(), { label: "只调用一次", onUpdate: x => { Object.assign(r, x); r.calls = 1; renderRun(r); } });
+    Object.assign(r, out); r.calls = 1; r.state = "done";
+    r.checks = harnessChecks(r.text);
+    showChecks("once", r.checks, `程序检查（只看不改）：通过 ${passCount(r.checks)} / 6`);
+  } catch (e) { failRun(r, e); }
+  endRun(r, "runHist"); renderCmp();
+  return r.state === "done";
+}
+async function runHarness() {
+  const c = card("harness"), r = newRun("harness", c, NAMES.harness);
+  LAST.harness = r; renderCmp();
+  try {
+    const first = await chat(base(), { label: "检查前第1次", onUpdate: x => { Object.assign(r, x); r.calls = 1; renderRun(r); } });
+    Object.assign(r, first); r.calls = 1;
+    const c1 = harnessChecks(first.text), fails = c1.filter(x => !x.ok);
+    r.firstChecks = c1;
+    if (!fails.length) {
+      r.checks = c1;
+      showChecks("harness", c1, "程序检查：第 1 次就全部通过，不用重写");
+    } else {
+      showChecks("harness", c1, `程序检查（第 1 次）：通过 ${passCount(c1)} / 6，把没通过的项交给模型重写……`);
+      const d = c.querySelector("details.first");
+      d.classList.remove("hidden"); d.querySelector(".first-text").textContent = first.text;
+      r.progress = "没通过检查，正在带着问题重写……";
+      r.text = "";
+      const start = performance.now();
+      const second = await chat([...base(), { role: "assistant", content: first.text }, { role: "user", content: feedbackOf(fails) }], { label: "检查后重写", onUpdate: x => { r.text = x.text; renderRun(r); } });
+      r.progress = null;
+      r.calls = 2; r.text = second.text; r.finish = second.finish;
+      r.usage = addUsage([first.usage, second.usage]);
+      r.checks = harnessChecks(second.text);
+      r.extraChip = `重写用时 ${sec((performance.now() - start) / 1000)} 秒`;
+      showChecks("harness", r.checks, `第 1 次通过 ${passCount(c1)} / 6 → 重写后通过 ${passCount(r.checks)} / 6`);
+    }
+    r.state = "done";
+  } catch (e) { failRun(r, e); }
+  r.progress = null;
+  endRun(r, "runHist"); renderCmp();
+  return r.state === "done";
+}
+const RUNNERS = { once: runOnce, harness: runHarness };
+document.querySelectorAll("[data-run]").forEach(b => (b.onclick = () => guarded(RUNNERS[b.dataset.run])));
+$("runAll").onclick = () => guarded(async () => { if (await runOnce() && !RUN.stop) await runHarness(); });
+renderConn("conn", 28, null);
+
+/* ---------- 5 长任务：开工顺序 ---------- */
+const ORDER = ["读进度记录：上次处理到哪天，哪些待核实还没有回复", "跑一遍基本检查：今天的跟踪数据到了吗、格式对不对", "只处理今天这一份日报", "写完更新进度记录，留给明天的自己"];
+const SHOW = [2, 0, 3, 1];
+let picked = [], orderResult = "还没做";
+function renderOrder() {
+  $("orderOpts").innerHTML = SHOW.map(i => `<button class="opt${picked.includes(i) ? " right" : ""}" data-i="${i}">${picked.includes(i) ? `<b>${picked.indexOf(i) + 1}.</b> ` : ""}${ORDER[i]}</button>`).join("");
+}
+$("orderOpts").addEventListener("click", e => {
+  const b = e.target.closest(".opt"); if (!b) return;
+  const i = +b.dataset.i;
+  if (picked.includes(i)) return;
+  picked.push(i); renderOrder();
+  if (picked.length === ORDER.length) {
+    const ok = picked.every((x, k) => x === k);
+    orderResult = ok ? "顺序正确" : "顺序不对";
+    $("orderFeedback").innerHTML = ok ? '<div class="ok">对。先读进度和检查环境，再只做一件事，做完留下记录：每次“失忆”重来也能接上。</div>'
+      : '<div class="bad">正确顺序：读进度记录 → 跑基本检查 → 只处理今天这一份 → 更新进度记录。先弄清现状再动手，做完要留下交接。</div>';
+  }
+});
+$("orderReset").onclick = () => { picked = []; $("orderFeedback").innerHTML = ""; renderOrder(); };
+renderOrder();
+
+/* ---------- 6 自测 ---------- */
+const QUIZ = [
+  { ask: "Prompt、Context、Harness 分别管什么？", opts: ["一次调用怎么写／每一轮看到什么／整个运行过程怎么跑", "三个都是写提示词，叫法不同", "Prompt 管格式，Context 管模型，Harness 管服务器"], right: 0, why: "三层从里到外：写一次调用、管每一轮的上下文、管整个运行过程。" },
+  { ask: "模型反复用同样的参数调用同一个工具，最可靠的修复是什么？", opts: ["在提示里写“不要重复调用”", "程序检测重复调用并拦下，再设最大步数", "换一个更强的模型"], right: 1, why: "提示能减少问题，但保证不了；程序规则每次都会执行。" },
+  { ask: "哪类问题最适合做成程序检查，而不是只写进说明？", opts: ["语气是否友好", "数字是否来自记录、来源编号是否存在", "结论有没有洞察"], right: 1, why: "能用代码判断对错的“硬伤”，交给程序；需要判断力的，交给人评分。" },
+  { ask: "加一条运行规则之前，最该先想清楚什么？", opts: ["规则越多越安全", "它防住哪个失败，代价是什么（更慢、更贵、更打扰人）", "能不能让模型自己决定要不要遵守"], right: 1, why: "防不住现有失败的规则只增加代价。每条规则都要能用复测结果说明价值。" }
+];
+renderQuiz(QUIZ);
+
+/* ---------- 7 生成记录 ---------- */
+$("makeRecord").onclick = () => {
+  const done = ["once", "harness"].map(m => LAST[m]).filter(Boolean);
+  const mock = done.some(r => r.mock);
+  const who = done.length ? `${PROV[done[0].provider].name} · 模型 ${done[0].model}` + (done.some(r => r.provider !== done[0].provider || r.model !== done[0].model) ? "（⚠ 两次用的服务商或模型不一样）" : "") : "（还没有运行）";
+  const part = m => LAST[m] ? `程序检查通过 ${LAST[m].checks ? passCount(LAST[m].checks) : "—"} / 6；人工评分 ${scoreSum(card(m))} / 6（逐项：${scoreOf(card(m)).join(" ")}）；调用 ${LAST[m].calls || 1} 次` : "还没运行";
+  const traceRows = TRACES.map((t, i) => {
+    const st = traceState[i];
+    return `| ${t.title} | ${st.layer === null ? "（未答）" : LAYERS[st.layer]} | ${st.fix === null ? "（未答）" : t.fixes[st.fix]} | ${st.result} |`;
+  });
+  const answers = ["once", "harness"].filter(m => LAST[m] && LAST[m].text).map(m => `### ${NAMES[m]}（第 ${LAST[m].no} 次运行）\n\n${LAST[m].text.trim()}`);
+  $("record").value = [
+    "# Day 28 自学记录", "",
+    `- 第 1 步（三层分类）：答对 ${layerScore}`,
+    `- 第 5 步（长任务的开工顺序）：${orderResult}`, "",
+    "## 第 2 步：失败轨迹", mdTable(["故障", "我判断的层", "我选的修法", "得分"], traceRows), "",
+    "## 第 3 步：运行规则（示意）", ruleLog, "",
+    `## 第 4 步：真实对照（${mock ? "模拟数据，不能作为结论" : "真实调用"}）`, who, "",
+    mdTable(HIST_HEAD, tableRows("runHist")), "",
+    `- 只调用一次：${part("once")}`, `- 加程序检查：${part("harness")}`, "",
+    "## 课后：故障 → 改动 → 复测（从 Day 20 的评测和本周轨迹里挑 3 个）",
+    "| 故障 | 属于哪一层 | 改动（运行规则） | 复测：质量 | 复测：成本 | 复测：耗时 |", "| --- | --- | --- | --- | --- | --- |",
+    "| 1 |  |  |  |  |  |", "| 2 |  |  |  |  |  |", "| 3 |  |  |  |  |  |", "",
+    "## 我的结论", $("conclusion").value.trim() || "（未填写）", "",
+    `自测完成 ${quizDone()} / ${QUIZ.length} 题。`,
+    ...(answers.length ? ["", "## 附：最近一次的回答原文", "", answers.join("\n\n")] : [])
+  ].join("\n");
+  $("record").classList.remove("hidden");
+  $("copyRecord").disabled = false;
+};
+$("copyRecord").onclick = e => copy($("record").value, e.target, $("record"));
+</script>
+</body>
+</html>

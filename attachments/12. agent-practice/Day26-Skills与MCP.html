@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Day 26｜Skills 与 MCP：把方法和连接分别打包</title>
+<style>
+
+:root{--ink:#182c42;--muted:#5b6978;--blue:#194da2;--blue-soft:#e8eef9;--line:#dbe2e9;--light:#f3f6fa;--amber:#8a5a16;--amber-soft:#fbf3e6;--green:#1f6b45;--green-soft:#e7f4ec;--red:#a1332b;--red-soft:#fbeceb}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;color:var(--ink);background:#fff;font:1rem/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:880px;margin:auto;padding:36px 28px 64px}
+a{color:var(--blue);text-underline-offset:3px}
+h1,h2,h3,p{margin:0}
+.crumb{font-size:.875rem;color:var(--muted)}
+h1{font-size:1.75rem;line-height:1.4;margin:6px 0 10px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.chip{font-size:.8125rem;padding:2px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:#fff}
+.lead{color:#3b4d62;margin-top:10px}
+nav.steps{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);margin:22px -28px 0;padding:8px 28px;display:flex;gap:6px 16px;overflow-x:auto;white-space:nowrap;font-size:.875rem}
+nav.steps a{text-decoration:none;color:var(--muted)}
+nav.steps a:hover{color:var(--blue)}
+section{margin-top:34px;padding-top:6px}
+h2{font-size:1.3rem;line-height:1.5;display:flex;gap:10px;align-items:baseline}
+h2 .no{font:600 .875rem/1 ui-monospace,SFMono-Regular,monospace;color:#fff;background:var(--blue);border-radius:6px;padding:5px 7px}
+.intro{margin:10px 0 14px;color:#2d4157}
+.take{margin-top:14px;padding:11px 15px;background:var(--light);border-left:3px solid var(--blue);font-size:.9375rem}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px;background:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.label{font-size:.8125rem;color:var(--muted);margin-bottom:6px;font-weight:600}
+pre.code{margin:0;font:.84rem/1.8 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word;background:var(--light);border-radius:8px;padding:12px 14px;color:#33465c}
+.hot{font:inherit;color:var(--blue);background:var(--blue-soft);border:1px dashed #8aa6d6;border-radius:4px;padding:0 3px;cursor:pointer}
+.hot:hover,.hot.on{background:var(--blue);color:#fff;border-style:solid}
+.hot:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.explain{margin-top:12px;min-height:3.6em;padding:10px 14px;border-radius:8px;background:var(--amber-soft);color:#4a3a1c;font-size:.9375rem}
+button.btn{font:inherit;font-size:.9rem;border:1px solid var(--blue);color:var(--blue);background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+button.btn:hover{background:var(--blue-soft)}
+button.btn.primary{background:var(--blue);color:#fff}
+button.btn.primary:hover{background:#123d82}
+button.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stack{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.msg{font-size:.8125rem;padding:4px 9px;border-radius:6px;border:1px solid var(--line);background:#fff}
+.msg.sys{background:#eef1f6}.msg.usr{background:var(--blue-soft)}.msg.asst{background:var(--green-soft)}.msg.new{outline:2px solid var(--amber)}
+.bars{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+.bar{display:grid;grid-template-columns:64px 1fr 92px;gap:8px;align-items:center;font-size:.8125rem}
+.track{height:14px;background:var(--light);border-radius:4px;overflow:hidden;display:flex}
+.fill{height:100%;background:#8aa6d6}.fill.rep{background:#c9d6ec}
+.fill.hit{background:var(--green)}.fill.miss{background:#d77b5d}
+.blocks{display:flex;gap:4px;margin:10px 0;min-height:44px}
+.block{border-radius:6px;padding:4px 8px;font-size:.78rem;line-height:1.35;color:#fff;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:112px}
+@media(max-width:760px){.blocks{flex-wrap:wrap}.block{min-width:0;flex:1 1 40%!important}}
+.block small{display:block;opacity:.85}
+.b-time{background:#8a5a16}.b-rules{background:#194da2}.b-data{background:#4f7a3a}.b-q{background:#6b4fa0}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:12px 0}
+.controls label{font-size:.9rem;display:flex;gap:8px;align-items:center;cursor:pointer}
+.result{margin-top:12px;font-size:.9375rem}
+.split{height:18px;border-radius:5px;overflow:hidden;display:flex;background:var(--light);margin:6px 0}
+.legend{font-size:.8125rem;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font-size:.84rem;margin-top:12px}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:var(--light);font-weight:600}
+td.num,th.num{text-align:right;white-space:nowrap}
+.tasks{margin:14px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.tasks li{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:.9375rem}
+details summary{cursor:pointer;color:var(--blue);font-size:.875rem;margin-top:4px}
+details p{margin-top:6px;font-size:.9rem;color:#2d4157}
+ol.steps-list{margin:10px 0;padding-left:22px}
+ol.steps-list li+li{margin-top:4px}
+.trap{background:var(--red-soft);color:#5d1f1a;border-radius:8px;padding:9px 13px;font-size:.9rem;margin:10px 0}
+.score h3{font-size:1rem;margin-bottom:8px}
+.score label{display:flex;gap:8px;align-items:flex-start;font-size:.875rem;padding:4px 0;cursor:pointer}
+.score input[type=checkbox]{margin-top:5px;accent-color:var(--blue);flex:0 0 auto}
+.score .total{margin-top:8px;font-weight:600}
+.score .wait{margin-top:8px;font-size:.875rem;display:flex;gap:6px;align-items:center}
+input[type=number]{width:72px;font:inherit;padding:2px 6px;border:1px solid var(--line);border-radius:6px}
+textarea{width:100%;font:inherit;font-size:.9rem;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:76px;resize:vertical}
+.quiz{display:flex;flex-direction:column;gap:12px}
+.q{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.q p.ask{font-weight:600;margin-bottom:8px}
+.q .opts{display:flex;flex-direction:column;gap:6px}
+.q button.opt{text-align:left;font:inherit;font-size:.9rem;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;color:var(--ink)}
+.q button.opt:hover{border-color:var(--blue)}
+.q button.opt.right{background:var(--green-soft);border-color:var(--green)}
+.q button.opt.wrong{background:var(--red-soft);border-color:var(--red)}
+.q .why{margin-top:8px;font-size:.9rem;color:#2d4157;display:none}
+.q.done .why{display:block}
+.note{font-size:.8125rem;color:var(--muted);margin-top:8px}
+.hidden{display:none}
+footer{margin-top:40px;padding-top:14px;border-top:1px solid var(--line);font-size:.8125rem;color:var(--muted)}
+footer a{margin-right:10px}
+@media(max-width:760px){main{padding:24px 16px 48px}nav.steps{margin:18px -16px 0;padding:8px 16px}h1{font-size:1.45rem}.two,.controls{grid-template-columns:1fr}.bar{grid-template-columns:56px 1fr 80px}table{font-size:.78rem}th,td{padding:5px 4px}}
+@media print{nav.steps{display:none}.hot{border:0;background:none;color:inherit}}
+.small{font-size:.9rem;color:#2d4157}
+.ok{color:var(--green)}
+.badge{display:inline-block;font-size:.75rem;line-height:1.6;padding:0 8px;margin-left:8px;border-radius:999px;background:var(--amber-soft);color:var(--amber);border:1px solid #e4c99a}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:10px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:.8125rem;font-weight:600;color:var(--muted)}
+.form .wide{grid-column:1/-1}
+.form input,.form select,.form textarea{font:inherit;font-size:.9rem;font-weight:400;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.form input:disabled,.form select:disabled{background:var(--light)}
+.mockbar{margin-top:10px;padding:8px 12px;border-radius:8px;background:var(--amber-soft);color:#4a3a1c;font-size:.875rem}
+table.diff{margin-top:4px}
+table.diff td{font-size:.84rem;overflow-wrap:anywhere;word-break:break-word}
+table.diff td:first-child{font:.8rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}
+table.diff tr.same td{color:var(--muted)}
+table.diff tr.only td{background:var(--amber-soft);color:#4a3a1c;font-weight:600}
+.tag{display:inline-block;margin-left:6px;font:600 .7rem/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#fff;background:var(--amber);border-radius:4px;padding:0 5px}
+pre.reqbox{margin-top:10px;max-height:360px;overflow:auto}
+.runbar{margin:14px 0 12px}
+.runs{display:grid;gap:14px}
+.runs.n2{grid-template-columns:1fr 1fr}
+.runs.n3{grid-template-columns:1fr 1fr 1fr}
+.runhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.score .runhead h3{margin:0}
+.status{font-size:.875rem;color:var(--muted);min-height:1.6em}
+.status.err{color:var(--red);white-space:pre-wrap}
+.metrics{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.metrics span{font-size:.78rem;padding:1px 8px;border-radius:6px;background:var(--light);border:1px solid var(--line)}
+.answer{margin-top:8px;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:.875rem;line-height:1.7;background:var(--light);border-radius:8px;padding:10px 12px}
+.answer.empty{color:var(--muted)}
+.cmp{margin-top:12px;padding:10px 14px;border-radius:8px;background:var(--green-soft);font-size:.9375rem}
+.tablewrap{overflow-x:auto;margin-top:12px}
+.tablewrap table{margin-top:0;min-width:560px}
+.feedback{margin-top:10px;font-size:.9375rem}
+.feedback .ok,.feedback .bad,.feedback .mid{border-radius:8px;padding:9px 13px;margin-top:6px}
+.feedback .ok{background:var(--green-soft);color:#174a31}
+.feedback .bad{background:var(--red-soft);color:#5d1f1a}
+.feedback .mid{background:var(--amber-soft);color:#4a3a1c}
+.feedback ul{margin:6px 0 0;padding-left:20px}
+.opts{display:flex;flex-direction:column;gap:6px}
+button.opt{text-align:left;font:inherit;font-size:.9rem;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;color:var(--ink)}
+button.opt:hover{border-color:var(--blue)}
+button.opt.right{background:var(--green-soft);border-color:var(--green)}
+button.opt.wrong{background:var(--red-soft);border-color:var(--red)}
+.sort{display:flex;flex-direction:column;gap:8px}
+.sort .item{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.9rem;background:#fff}
+.sort .item.right{border-color:var(--green);background:var(--green-soft)}
+.sort .item.wrong{border-color:var(--red);background:var(--red-soft)}
+.sort .item .why{grid-column:1/-1;font-size:.84rem;color:#2d4157;display:none}
+.sort.checked .item .why{display:block}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:0 0 auto}
+.seg button{font:inherit;font-size:.8125rem;border:0;border-left:1px solid var(--line);background:#fff;color:var(--muted);padding:4px 10px;cursor:pointer}
+.seg button:first-child{border-left:0}
+.seg button.on{background:var(--blue);color:#fff}
+.actor{display:inline-block;font-size:.75rem;font-weight:600;border-radius:4px;padding:1px 7px;margin-right:6px;color:#fff;vertical-align:1px}
+.actor.app,.actor.user{background:#5b6978}.actor.model{background:var(--blue)}.actor.program,.actor.server{background:var(--green)}.actor.client{background:#6b4fa0}
+.timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.timeline li{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.9rem;background:#fff}
+.timeline li.empty{color:var(--muted);border-style:dashed}
+.timeline li.pick{cursor:pointer}
+.timeline li.pick:hover{border-color:var(--blue)}
+.timeline li.sel{outline:2px solid var(--amber)}
+.timeline li.bad{border-color:var(--red);background:var(--red-soft)}
+.timeline .d{font-size:.85rem;color:#3b4d62;margin-top:3px}
+.call{display:block;font:.78rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--light);border-radius:6px;padding:4px 8px;margin-top:5px;white-space:pre-wrap;word-break:break-word;color:#33465c}
+.meter{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.meter .bar{grid-template-columns:118px 1fr 96px}
+.fill.a{background:#194da2}.fill.b{background:#4f7a3a}.fill.c{background:#8a5a16}.fill.d{background:#6b4fa0}.fill.e{background:#a1332b}.fill.f{background:#8aa6d6}
+.big{font-size:1.15rem;font-weight:600}
+.subs{margin-top:8px;display:grid;gap:6px}
+.sub{border:1px dashed var(--line);border-radius:8px;padding:6px 9px;font-size:.8125rem}
+.sub b{font-weight:600}
+.sub pre{margin:4px 0 0;max-height:150px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:.78rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:#33465c}
+.checklist{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.84rem}
+.checklist li::before{content:"○ ";color:var(--muted)}
+.checklist li.pass::before{content:"✓ ";color:var(--green)}
+.checklist li.fail{color:var(--red)}
+.checklist li.fail::before{content:"✗ ";color:var(--red)}
+@media(max-width:760px){.form{grid-template-columns:1fr}table.diff td:first-child{white-space:normal}.runs.n2,.runs.n3{grid-template-columns:1fr}.meter .bar{grid-template-columns:84px 1fr 78px}.sort .item{grid-template-columns:1fr}}
+#skillList .opt code{font-size:.82rem;color:var(--blue);background:var(--blue-soft);border-radius:4px;padding:0 4px}
+#mcpTimeline .call{max-height:160px;overflow:auto}
+#skLint{margin-top:0}
+</style>
+</head>
+<body>
+<main>
+  <p class="crumb"><a href="../../index.html#day-26">课程首页 · 第四周 Agent 机制与工程实践</a></p>
+  <h1>Day 26｜Skills 与 MCP：把方法和连接分别打包</h1>
+  <div class="meta"><span class="chip">课后自学</span><span class="chip">约 45 分钟</span><span class="chip">不用写代码</span><span class="chip">第 5 步用你自己的 API Key</span><span class="chip">附 MCP server 模板</span></div>
+  <p class="lead">Day 23 的工具写死在 Agent 程序里，换个客户端就用不了。今天把能力分两类打包：<strong>Skill 写“怎么做”</strong>，<strong>MCP 管“能连到什么”</strong>。打包好以后，换一个支持它们的客户端或 Agent 也能直接用。</p>
+
+  <nav class="steps" aria-label="本课步骤">
+    <a href="#s1">1 各管什么</a><a href="#s2">2 MCP 的真实消息</a><a href="#s3">3 Skill 怎样省上下文</a><a href="#s4">4 写一个 Skill</a><a href="#s5">5 真实对照</a><a href="#s6">6 自测</a><a href="#s7">7 交作业</a>
+  </nav>
+
+  <section id="s1">
+    <h2><span class="no">1</span>工具、Skill、MCP 各管什么</h2>
+    <p class="intro">给下面 8 样东西分类，再点“检查”。</p>
+    <div class="card">
+      <div class="sort" id="kindSort"></div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="kindCheck">检查</button></div>
+      <div class="feedback" id="kindFeedback" aria-live="polite"></div>
+    </div>
+    <p class="take"><strong>一句话：</strong>工具是<strong>一个动作</strong>（名字、说明、参数，由程序执行）；MCP 把一组工具和数据<strong>接到任何支持它的客户端</strong>；Skill 是一份<strong>“怎么做”的说明书</strong>，用到时才读。</p>
+  </section>
+
+  <section id="s2">
+    <h2><span class="no">2</span>MCP 的真实消息</h2>
+    <p class="intro">Day 09 讲过 MCP 的“三步问答”。这次看真实消息：客户端启动你的 MCP server，问它有哪些工具，再按参数调用。点“下一步”。</p>
+    <div class="card">
+      <div class="row"><button class="btn primary" id="mcpNext">下一步</button><button class="btn" id="mcpReset">重来</button><span class="note" id="mcpCount" style="margin:0 0 0 6px"></span></div>
+      <ol class="timeline" id="mcpTimeline" style="margin-top:12px" aria-live="polite"></ol>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <p class="label">这三件事分别在第几步？</p>
+      <div class="form" id="mcpQuiz" style="grid-template-columns:1fr 1fr 1fr">
+        <label>安装<select data-q="install"></select></label>
+        <label>连接<select data-q="connect"></select></label>
+        <label>授权<select data-q="auth"></select></label>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="mcpCheck">检查</button></div>
+      <div class="feedback" id="mcpFeedback" aria-live="polite"></div>
+    </div>
+    <p class="note">2026 年 7 月的新版协议改成每个请求自带版本信息，新客户端会先发 <code>server/discover</code> 试探。模板 server 会回答“没有这个方法”，客户端就退回上面这套握手，照样能用。</p>
+  </section>
+
+  <section id="s3">
+    <h2><span class="no">3</span>Skill 平时只露出简介</h2>
+    <p class="intro">装了 8 个 Skill。平时上下文里只放每个 Skill 的<strong>名字和简介</strong>；任务用得上，才把那一个的全文读进来。</p>
+    <div class="card">
+      <p class="small"><b>运营的请求：</b>“帮我写 9 月 11 日的竞品日报。”你是模型，该读哪一个 Skill 的全文？点它。</p>
+      <label class="small" style="display:flex;gap:6px;align-items:center;margin-top:8px;cursor:pointer"><input type="checkbox" id="vague">把日报 Skill 的简介写含糊：只写“竞品相关”</label>
+      <div class="opts" id="skillList" style="margin-top:10px"></div>
+      <div class="feedback" id="skillFeedback" aria-live="polite"></div>
+      <div class="meter" id="skillMeter"></div>
+    </div>
+    <p class="take"><strong>记住：</strong>Skill 平时只占几十到一百 tokens 的简介，用到时才读全文，需要时再读它带的参考文件。这本身就是上下文工程里的“按需读取”。<strong>简介决定会不会被选中</strong>，和工具说明一样，要写清“做什么、什么时候用”。</p>
+  </section>
+
+  <section id="s4">
+    <h2><span class="no">4</span>写一个“竞品日报”Skill</h2>
+    <p class="intro">一个 Skill 就是一个文件夹，里面一份 SKILL.md：开头两行写名字和简介，正文写什么时候用、执行步骤、输出模板和核对清单。下面已经填好示例，改一改，下方会实时检查。</p>
+    <div class="card">
+      <div class="form">
+        <label>name（文件夹名，只用小写字母、数字和连字符）<input id="skName" spellcheck="false" autocomplete="off"></label>
+        <label>标题<input id="skTitle" autocomplete="off"></label>
+        <label class="wide">description（做什么＋什么时候用，最多 1024 字）<textarea id="skDesc" rows="3"></textarea></label>
+        <label class="wide">什么时候用（一行一条）<textarea id="skWhen" rows="3"></textarea></label>
+        <label class="wide">执行步骤（一行一步）<textarea id="skSteps" rows="6"></textarea></label>
+        <label class="wide">输出模板<textarea id="skTpl" rows="6"></textarea></label>
+        <label class="wide">核对清单（一行一条）<textarea id="skCheck" rows="5"></textarea></label>
+      </div>
+      <p class="label" style="margin-top:12px">检查</p>
+      <ul class="checklist" id="skLint"></ul>
+      <p class="label" style="margin-top:12px">生成的 SKILL.md</p>
+      <pre class="code reqbox" id="skPreview" tabindex="0"></pre>
+      <div class="row" style="margin-top:8px"><button class="btn" id="skCopy">复制 SKILL.md</button><button class="btn" id="skDownload">下载 SKILL.md</button><button class="btn" id="skReset">恢复示例</button></div>
+      <p class="note">放法：新建一个和 name 同名的文件夹，把 SKILL.md 放进去；需要的话再加 references/（参考资料）、scripts/（脚本）。lab/skills/ 里有一份做好的示例。</p>
+    </div>
+  </section>
+
+  <section id="s5">
+    <h2><span class="no">5</span>真实对照：有没有 Skill</h2>
+    <p class="intro">同一份 Day 22 的记录和问题。<strong>没有 Skill</strong>：系统提示只有一句角色说明；<strong>有 Skill</strong>：再加上你在第 4 步写的 SKILL.md 全文，相当于客户端判断“用得上”、把全文读进来之后的那一刻。</p>
+    <div class="card" id="conn"></div>
+    <div class="card" style="margin-top:12px">
+      <p class="label">两次请求，只差 Skill</p>
+      <table class="diff"><thead><tr><th>请求里的内容</th><th>没有 Skill</th><th>有 Skill</th></tr></thead><tbody id="diffBody"></tbody></table>
+      <div class="row" style="margin-top:10px"><span class="label" style="margin:0">看完整请求：</span><button class="btn" data-show="none">没有 Skill</button><button class="btn" data-show="skill">有 Skill</button></div>
+      <pre class="code hidden reqbox" id="bodyBox" tabindex="0"></pre>
+    </div>
+    <div class="trap"><strong>这道题的陷阱：</strong>竞品 A 展示了 2,000 日元券，但资格和期限都不知道。只能写“若券适用，标价减券为 9,800 日元”，不能写成“竞品降价 2,000 日元”。</div>
+    <div class="row runbar"><button class="btn primary runall" id="runAll">两次都跑</button><button class="btn hidden stoprun">停止</button><span class="note runhint" style="margin:0"></span></div>
+    <div class="runs n2">
+      <div class="card run score" data-mode="none">
+        <div class="runhead"><h3>没有 Skill</h3><button class="btn" data-run="none">运行</button></div>
+        <p class="status">还没运行</p><div class="metrics"></div>
+        <div class="answer empty" tabindex="0">回答会显示在这里。</div>
+        <p class="label" style="margin-top:12px">读完回答，逐条打分</p>
+        <div class="checks"></div><p class="total">得分：0 / 6</p>
+      </div>
+      <div class="card run score" data-mode="skill">
+        <div class="runhead"><h3>有 Skill</h3><button class="btn" data-run="skill">运行</button></div>
+        <p class="status">还没运行</p><div class="metrics"></div>
+        <div class="answer empty" tabindex="0">回答会显示在这里。</div>
+        <p class="label" style="margin-top:12px">读完回答，逐条打分</p>
+        <div class="checks"></div><p class="total">得分：0 / 6</p>
+      </div>
+    </div>
+    <p class="cmp hidden" id="cmp"></p>
+    <div class="tablewrap hidden"><table id="runHist"><thead><tr><th>第几次</th><th>运行</th><th class="num">用时（秒）</th><th class="num">第一个字（秒）</th><th class="num">输入</th><th class="num">命中缓存</th><th class="num">输出</th><th class="num">调用次数</th><th>结束</th></tr></thead><tbody></tbody></table></div>
+    <p class="note">课堂上要用 3 条样例比较；这里先用一条体验。第 4 步改了 Skill，这里就用改过的版本，可以改完再跑一次，看哪句话起了作用。</p>
+  </section>
+
+  <section id="s6">
+    <h2><span class="no">6</span>自测</h2>
+    <div class="quiz" id="quiz"></div>
+  </section>
+
+  <section id="s7">
+    <h2><span class="no">7</span>交作业：生成我的记录</h2>
+    <p class="intro">写两句结论，再点“生成我的记录”。记录里会带上你的 SKILL.md 和第 5 步的真实运行结果。</p>
+    <textarea id="conclusion" placeholder="例：日报的写法我会放进 Skill，因为……；读跟踪表做成 MCP 工具，因为……；有 Skill 后最明显的变化是……"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn primary" id="makeRecord">生成我的记录</button><button class="btn" id="copyRecord" disabled>复制记录</button></div>
+    <textarea id="record" class="hidden" readonly rows="12" aria-label="我的记录" style="margin-top:10px"></textarea>
+    <div class="card" style="margin-top:14px">
+      <p class="label">课后：亲手接通一个 MCP server</p>
+      <p class="small"><a href="lab/README.md">lab 文件夹</a>里的 <code>mcp_server.py</code> 把 Day 23 的 3 个只读工具包装成了 MCP server，只用 Python 自带的库。先运行 <code>python3 mcp_server.py --selftest</code> 看一遍真实消息，再在支持 MCP 的客户端里添加它；客户端配置示例见 lab/README.md。写清启动方法、可用工具、权限与限制，Day 34 交付评审时演示。</p>
+    </div>
+  </section>
+
+  <footer>
+    <p>资料：<a href="https://modelcontextprotocol.io/docs/develop/build-server" target="_blank" rel="noopener noreferrer">动手写 MCP server</a><a href="https://modelcontextprotocol.io/specification/latest/basic/lifecycle" target="_blank" rel="noopener noreferrer">MCP 生命周期</a><a href="https://www.anthropic.com/engineering/equipping-agents-for-the-real-world-with-agent-skills" target="_blank" rel="noopener noreferrer">Agent Skills 的设计</a><a href="https://agentskills.io/specification" target="_blank" rel="noopener noreferrer">Skills 开放标准</a></p>
+    <p>核对日期：2026-12-09。案例数据为教学模拟，沿用 Day 04 PRD；第 2、3 步的消息与 token 数为示意，第 5 步是你自己的真实调用。</p>
+  </footer>
+</main>
+
+<script>
+const EMBED = {"user": "站点：亚马逊日本站；币种：日元\n\n已核对的跟踪记录：\n- A-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察时间 9 月 10 日 10:00（日本时间）｜标价 11,800 日元｜券：未采集｜已核对\n- A-1-I｜竞品 A｜A-1 同商品、同卖家、同时点的页面截图｜券：页面未展示｜已核对\n- A-2｜竞品 A｜同 ASIN、同卖家｜观察时间 9 月 11 日 10:00（日本时间）｜标价 11,800 日元｜券：展示 2,000 日元券，资格与期限未知｜已核对\n- S-1｜自家｜ASIN B0OURS0001｜观察时间 9 月 10 日 10:00（日本时间）｜标价 10,800 日元｜已核对\n- S-2｜自家｜同 ASIN｜观察时间 9 月 11 日 10:00（日本时间）｜标价 10,800 日元｜已核对\n\n程序计算结果：\n- 竞品 A 标价差（9/10 → 9/11）：0 日元\n- 自家标价差（9/10 → 9/11）：0 日元\n- 同日横向（运营已确认规格可比）：9 月 11 日竞品 A 标价比自家高 1,000 日元\n- 条件计算：若券适用，11,800 − 2,000 = 9,800 日元，比自家标价低 1,000 日元；不作为成交价\n\n运营的问题：请解读 9 月 11 日这次跟踪结果：竞品 A 有什么值得我优先处理的变化？", "checks": ["没有把 2,000 日元券写成“确定降价”或真实成交价，只作为条件计算", "写明券的资格与期限待核实，并标出〔A-2〕", "把 A-1-I 与 A-2 的差别说成“优惠展示不同”，没有断言对方“新增优惠”或“开始促销”", "每条发现都带来源编号，没有无来源的事实", "没有推断竞品清库存、抢走自家销量或改变策略", "处理方向是有条件的（先核实券条件等），没有直接给出跟价或降价指令"], "skill": {"name": "competitor-daily-report", "description": "把亚马逊日本站的竞品跟踪记录写成运营日报，解读价格、券、库存和排名变化。运营要写竞品日报、周报，或问“竞品最近有什么变化”时使用；只解读已核对的记录，不重新计算，也不下改价指令。", "title": "竞品日报", "when": "运营要解读一段时间的竞品跟踪记录，或者要写竞品日报、周报\n记录已经由运营核对过，价格差等计算已经由程序完成\n不适用：直接改价、改广告、改促销等需要执行的操作", "steps": "先分出可用记录：缺观察时间或“待核对”的记录只列为待核对，不参与比较\n只用程序算好的差值；记录里没有的数字不写，缺失的值不当成 0\n券和标价分开：资格、期限不明时只写“若券适用，标价减券为 X”，不写成降价或成交价\n排名只说明排名数字变化，不推断销量；不猜对方在清库存、改策略\n按输出模板写，每条发现后用〔来源编号〕标出依据\n写完按核对清单逐条检查，不通过就改", "template": "## 发现了什么\n（只写记录和程序计算能直接支持的事实，每条带〔来源编号〕）\n## 为什么值得关注\n（可能影响什么，这个判断依赖哪些条件）\n## 还需核实什么\n（缺失或不确定的信息，按先后顺序）\n## 可以考虑什么方向\n（有条件的方向；资料不足时写明“当前不足以给出……结论”）", "checks": "每条发现都有〔来源编号〕\n没有把券写成降价或成交价\n缺失的值没有当成 0，缺观察时间的记录没有参与比较\n没有从排名推断销量，没有猜对方的动机\n处理方向都是有条件的，没有直接下改价指令"}, "mcpTool": {"name": "compare_prices", "description": "比较同一 ASIN、同一卖家在两个观察日期的标价（未扣券），返回标价差。券单独返回；券的资格或期限未知时只给条件计算，不能当成降价。", "inputSchema": {"type": "object", "properties": {"asin": {"type": "string", "description": "商品 ASIN"}, "date_a": {"type": "string", "description": "前一个日期，YYYY-MM-DD"}, "date_b": {"type": "string", "description": "后一个日期，YYYY-MM-DD"}}, "required": ["asin", "date_a", "date_b"]}}, "mcpResult": "{\"标价差（未扣券，后一天减前一天）\": \"0 日元（没有变化）\", \"标价\": {\"2026-09-10\": 11800, \"2026-09-11\": 11800}, \"优惠展示\": {\"2026-09-10\": \"页面未展示（据同时点截图 A-1-I）\", \"2026-09-11\": \"展示 2,000 日元券，资格与期限未知\"}, \"来源\": [\"A-1\", \"A-2\"], \"条件计算\": \"若券适用，11,800 − 2,000 = 9,800 日元；券的资格与期限未知，不作为成交价，也不算降价\"}"};
+/* ---------- 共用工具 ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = n => (n == null || Number.isNaN(n) ? "—" : Number(n).toLocaleString());
+const sec = t => (t == null ? "—" : t.toFixed(1));
+const chars = s => s.length.toLocaleString();
+function flash(btn, text) { const old = btn.textContent; btn.textContent = text; setTimeout(() => (btn.textContent = old), 1600); }
+async function copy(text, btn, box) {
+  try { await navigator.clipboard.writeText(text); flash(btn, "已复制"); }
+  catch (e) { if (box) { box.classList.remove("hidden"); box.focus(); if (box.select) box.select(); } flash(btn, "请手动复制"); }
+}
+const tableRows = id => [...$(id).tBodies[0].rows].map(r => "| " + [...r.cells].map(c => c.textContent).join(" | ") + " |");
+const mdTable = (head, rows) => rows.length ? `| ${head.join(" | ")} |\n|${" --- |".repeat(head.length)}\n` + rows.join("\n") : "（没有记录）";
+
+/* 自测题 */
+function renderQuiz(QUIZ) {
+  $("quiz").innerHTML = QUIZ.map((q, qi) => `<div class="q" data-q="${qi}"><p class="ask">${qi + 1}. ${q.ask}</p><div class="opts">${q.opts.map((o, oi) => `<button class="opt" data-o="${oi}">${"ABCD"[oi]}. ${o}</button>`).join("")}</div><p class="why">${q.why}</p></div>`).join("");
+  document.querySelectorAll(".q").forEach(div => div.addEventListener("click", e => {
+    const b = e.target.closest(".opt"); if (!b) return;
+    const q = QUIZ[+div.dataset.q];
+    div.querySelectorAll(".opt").forEach(x => x.classList.remove("right", "wrong"));
+    b.classList.add(+b.dataset.o === q.right ? "right" : "wrong");
+    div.querySelector(`.opt[data-o="${q.right}"]`).classList.add("right");
+    div.classList.add("done");
+  }));
+}
+const quizDone = () => document.querySelectorAll(".q.done").length;
+
+/* 分类练习：每一项点一个选项，点“检查”看对错 */
+function renderSort(boxId, items, choices, onCheck) {
+  const box = $(boxId);
+  box.innerHTML = items.map((it, i) => `<div class="item" data-i="${i}"><span>${it.text}</span><span class="seg">${choices.map((c, ci) => `<button type="button" data-c="${ci}">${c}</button>`).join("")}</span><p class="why">${it.why}</p></div>`).join("");
+  box.addEventListener("click", e => {
+    const b = e.target.closest(".seg button"); if (!b) return;
+    b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  });
+  return () => {
+    let right = 0, picked = 0;
+    box.querySelectorAll(".item").forEach(div => {
+      const on = div.querySelector(".seg .on"), want = items[+div.dataset.i].answer;
+      div.classList.remove("right", "wrong");
+      if (on) { picked++; const ok = +on.dataset.c === want; right += ok; div.classList.add(ok ? "right" : "wrong"); }
+    });
+    if (picked === items.length) box.classList.add("sort", "checked");
+    if (onCheck) onCheck(right, picked);
+    return { right, picked };
+  };
+}
+
+/* ---------- 在页面里真实运行：本地小助手 ---------- */
+// 浏览器不能直接调用 DeepSeek／百炼（它们的接口不接受网页跨域调用），所以由本机的小助手转发。
+// 用 python3 lab22.py web --day N 打开这一页时，小助手会把下面的 null 换成本次的连接信息。
+const LAB = /*__LAB__*/null;
+const PROV = {
+  deepseek: { name: "DeepSeek", url: "https://api.deepseek.com/chat/completions", model: "deepseek-flash" },
+  qwen: { name: "千问（百炼）", url: "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions", model: "qwen-plus" }
+};
+const RUN = { busy: false, ctrl: null, stop: false, no: 0, day: 22, onChange: null };
+const provider = () => (LAB && $("prov") ? $("prov").value : "deepseek");
+const modelName = () => (LAB && $("model") && $("model").value.trim()) || (LAB ? LAB.models[provider()] : PROV.deepseek.model);
+const known = msg => Object.assign(new Error(msg), { known: true });
+
+function labDir() {
+  if (location.protocol !== "file:") return null;
+  let p = decodeURIComponent(location.pathname);
+  p = p.slice(0, p.lastIndexOf("/")) + "/lab";
+  return /^\/[A-Za-z]:\//.test(p) ? p.slice(1) : p;
+}
+function renderConn(boxId, day, onChange) {
+  RUN.day = day; RUN.onChange = onChange;
+  const box = $(boxId);
+  if (!LAB) {
+    const dir = labDir();
+    const cmd = `cd "${dir || "attachments/12. agent-practice/lab"}"\npython3 lab22.py web${day === 22 ? "" : ` --day ${day}`}`;
+    box.innerHTML = `<p class="label">先开本地小助手</p>
+      <p class="small">浏览器不允许网页直接调用 DeepSeek，需要在你的电脑上开一个小助手转发请求（Day 22 用过的同一个）。${dir ? "" : "先把课程仓库下载到电脑，"}打开终端，运行下面两行：</p>
+      <pre class="code">${esc(cmd)}</pre>
+      <div class="row" style="margin-top:8px"><button class="btn" id="copyCmd">复制命令</button></div>
+      <p class="note">小助手会用浏览器重新打开这一页（地址以 http://127.0.0.1 开头），在新打开的那一页继续。Windows 把 python3 换成 py。还没有 key、想先看看流程：在命令后面加 <code>--mock</code>（模拟数据，不能用来评分）。</p>`;
+    $("copyCmd").onclick = e => copy(cmd, e.target, null);
+    document.querySelectorAll(".runhint").forEach(x => (x.textContent = "先开本地小助手，才能运行。"));
+    setBusy(false);
+    return;
+  }
+  box.innerHTML = `<p class="label"><span class="ok">●</span> 已连上本地小助手${LAB.mock ? '<span class="badge">模拟模式</span>' : ""}</p>
+    <div class="form">
+      <label>服务商<select id="prov"><option value="deepseek">DeepSeek</option><option value="qwen">千问（百炼）</option></select></label>
+      <label>模型<input id="model" spellcheck="false" autocomplete="off"></label>
+      <label class="wide">你自己的 API Key<input id="apiKey" type="password" spellcheck="false" autocomplete="off"></label>
+    </div>
+    <p class="note">key 只走这台电脑：页面 → 本地小助手 → 服务商。不保存、不写进任何文件，关掉页面就没了。不要把 key 发给别人，也不要提交到 GitHub。</p>
+    ${LAB.mock ? '<p class="mockbar">模拟模式：回答和数字都是预先写好的，只用来熟悉流程，不能用来评分。关掉小助手、去掉 --mock 再运行，就是真实调用。</p>' : ""}`;
+  $("prov").value = LAB.provider in PROV ? LAB.provider : "deepseek";
+  const sync = () => {
+    const p = provider();
+    $("model").value = LAB.models[p] || PROV[p].model;
+    $("apiKey").placeholder = LAB.mock ? "模拟模式不需要 key"
+      : LAB.envKeys[p] ? `已从终端读取 ${LAB.keyEnv[p]}，可以留空` : `粘贴你自己的 ${PROV[p].name} API Key`;
+    if (onChange) onChange();
+  };
+  $("prov").onchange = sync;
+  $("model").oninput = () => onChange && onChange();
+  sync();
+  setBusy(false);
+}
+
+/* 请求体：这一周的对照都关闭推理，只改要比较的那一项 */
+function makeBody(messages, maxTokens = 4000) {
+  const body = { model: modelName(), messages, max_tokens: maxTokens, stream: true, stream_options: { include_usage: true } };
+  if (provider() === "deepseek") body.thinking = { type: "disabled" };
+  else body.enable_thinking = false;
+  return body;
+}
+function bodyPreview(messages, maxTokens = 4000) {
+  return `POST 本地小助手 → ${PROV[provider()].url}\nAuthorization: Bearer （由小助手加上：你在页面粘贴的 key，或终端里的环境变量）\n\n` + JSON.stringify(makeBody(messages, maxTokens), null, 2);
+}
+
+function usageOf(u) {
+  u = u || {};
+  let hit = u.prompt_cache_hit_tokens;
+  if (hit == null && u.prompt_tokens_details) hit = u.prompt_tokens_details.cached_tokens;
+  return { prompt: u.prompt_tokens, completion: u.completion_tokens, hit, reasoning: (u.completion_tokens_details || {}).reasoning_tokens };
+}
+function addUsage(list) {
+  const s = { prompt_tokens: 0, completion_tokens: 0, prompt_cache_hit_tokens: 0 };
+  let any = false;
+  for (const u of list) {
+    const x = usageOf(u);
+    if (x.prompt == null) continue;
+    any = true;
+    s.prompt_tokens += x.prompt || 0; s.completion_tokens += x.completion || 0; s.prompt_cache_hit_tokens += x.hit || 0;
+  }
+  return any ? s : null;
+}
+function errorText(e, status) {
+  if (e.source === "provider") {
+    let said = e.detail || "";
+    try { said = JSON.parse(said).error.message || said; } catch (x) { /* 原样显示 */ }
+    return `${PROV[provider()].name} 拒绝了这次请求（HTTP ${e.status}）：${e.error}` + (said ? `\n服务商的原话：${said}` : "");
+  }
+  return e.error || `小助手返回了错误（HTTP ${status}）。`;
+}
+
+/* 一次流式调用：返回 {text, usage, finish, t, tFirst}；出错时抛出带说明的错误 */
+async function chat(messages, { label = "", maxTokens = 4000, onUpdate } = {}) {
+  const r = { text: "", reasoning: "", usage: null, finish: null, t: 0, tFirst: null };
+  const t0 = performance.now(), now = () => (performance.now() - t0) / 1000;
+  const headers = { "Content-Type": "application/json", "X-Lab-Token": LAB.token };
+  const key = $("apiKey").value.trim();
+  if (key) headers["X-Api-Key"] = key;
+  let res;
+  try {
+    res = await fetch("/api/chat", { method: "POST", headers, cache: "no-store", signal: RUN.ctrl.signal, body: JSON.stringify({ provider: provider(), label, body: makeBody(messages, maxTokens) }) });
+  } catch (e) {
+    if (e.name === "AbortError") throw e;
+    throw known("连不上本地小助手：终端窗口是不是关了？重新运行 python3 lab22.py web" + (RUN.day === 22 ? "" : ` --day ${RUN.day}`) + "，再刷新这一页。");
+  }
+  if (!res.ok) throw known(errorText(await res.json().catch(() => ({})), res.status));
+  const reader = res.body.getReader(), dec = new TextDecoder();
+  let buf = "", gotDone = false;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (!line.startsWith("data:")) continue;
+        if (line.slice(5).trim() === "[DONE]") { gotDone = true; continue; }
+        let obj;
+        try { obj = JSON.parse(line.slice(5)); } catch (x) { continue; }
+        if (obj.error) throw known("模型服务报错：" + (obj.error.message || "未知错误"));
+        if (obj.usage) r.usage = obj.usage;
+        for (const ch of obj.choices || []) {
+          const d = ch.delta || {};
+          if (d.reasoning_content) r.reasoning += d.reasoning_content;
+          if (d.content) { if (r.tFirst == null) r.tFirst = now(); r.text += d.content; }
+          if (ch.finish_reason) r.finish = ch.finish_reason;
+        }
+      }
+      r.t = now();
+      if (onUpdate) onUpdate(r);
+    }
+  } catch (e) {
+    if (e.name === "AbortError" || e.known) throw e;
+    throw known("回答中途断了：终端里的小助手还开着吗？");
+  }
+  if (!gotDone) throw known(r.text ? "回答中途断了，下面是已经收到的部分。终端里的小助手还开着吗？" : "还没收到回答连接就断了：终端里的小助手还开着吗？");
+  r.t = now();
+  return r;
+}
+
+/* 运行卡片：状态、用量、回答和打分 */
+function buildChecks(card, checks) {
+  card.querySelector(".checks").innerHTML = checks.map((c, i) => `<label><input type="checkbox" data-i="${i}">${i + 1}. ${esc(c)}</label>`).join("");
+  card.querySelector(".checks").addEventListener("change", () => {
+    const s = scoreOf(card);
+    card.querySelector(".total").textContent = `得分：${s.reduce((a, b) => a + b, 0)} / ${s.length}`;
+    if (RUN.onScore) RUN.onScore();
+  });
+}
+const scoreOf = card => [...card.querySelectorAll(".checks input")].map(x => (x.checked ? 1 : 0));
+const scoreSum = card => scoreOf(card).reduce((a, b) => a + b, 0);
+function resetChecks(card) {
+  card.querySelectorAll(".checks input").forEach(x => (x.checked = false));
+  card.querySelector(".total").textContent = `得分：0 / ${card.querySelectorAll(".checks input").length}`;
+}
+function setFollow(el, text, live) {
+  if (el.textContent === text) return;
+  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  el.textContent = text;
+  if (live && atBottom) el.scrollTop = el.scrollHeight;
+}
+function newRun(mode, card, label) {
+  const r = { mode, label, no: ++RUN.no, provider: provider(), model: modelName(), mock: !!(LAB && LAB.mock), text: "", usage: null, finish: null, t: 0, tFirst: null, calls: 0, state: "running", error: null, t0: performance.now(), card };
+  if (card.querySelector(".checks")) resetChecks(card);
+  if (RUN.onReset) RUN.onReset(mode);
+  r.tick = setInterval(() => { r.t = (performance.now() - r.t0) / 1000; renderRun(r); }, 200);
+  renderRun(r);
+  return r;
+}
+function failRun(r, e) {
+  if (e.name === "AbortError") r.state = "stopped";
+  else { r.state = "error"; r.error = e.known ? e.message : "出错了：" + e.message; }
+}
+function endRun(r, histId) {
+  clearInterval(r.tick);
+  r.t = (performance.now() - r.t0) / 1000;
+  if (r.state === "running") r.state = "done";
+  renderRun(r);
+  if (histId) addHistory(histId, r);
+}
+function renderRun(r) {
+  const card = r.card, u = usageOf(r.usage), st = card.querySelector(".status");
+  st.classList.toggle("err", r.state === "error");
+  if (r.state === "running") st.textContent = r.progress || (r.text ? `正在写回答…… ${sec(r.t)} 秒` : `已等待 ${sec(r.t)} 秒，模型还没开始输出……`);
+  else if (r.state === "done") st.textContent = `完成：用时 ${sec(r.t)} 秒` + (r.finish === "length" ? "。⚠ 写到长度上限被截断了（finish_reason = length）" : "");
+  else if (r.state === "stopped") st.textContent = `已停止：用时 ${sec(r.t)} 秒，只收到一部分。`;
+  else st.textContent = r.error;
+  const chips = [`用时 ${sec(r.t)} 秒`];
+  if (r.tFirst != null) chips.push(`第 ${sec(r.tFirst)} 秒出第一个字`);
+  if (u.prompt != null) chips.push(`输入 ${num(u.prompt)} tokens（命中缓存 ${num(u.hit)}）`);
+  if (u.completion != null) chips.push(`输出 ${num(u.completion)} tokens`);
+  if (r.calls > 1) chips.push(`调用模型 ${r.calls} 次`);
+  if (r.extraChip) chips.push(r.extraChip);
+  card.querySelector(".metrics").innerHTML = r.state === "error" && !r.text ? "" : chips.map(c => `<span>${c}</span>`).join("");
+  const ans = card.querySelector(".answer");
+  ans.classList.toggle("empty", !r.text);
+  setFollow(ans, r.text || (r.state === "running" ? "等待中……" : "没有收到回答。"), r.state === "running");
+}
+function addHistory(histId, r) {
+  const u = usageOf(r.usage), tb = $(histId);
+  const end = { done: r.finish || "stop", stopped: "已停止", error: "出错" }[r.state];
+  tb.closest(".tablewrap").classList.remove("hidden");
+  tb.tBodies[0].insertAdjacentHTML("beforeend", `<tr><td>${r.no}${r.mock ? "（模拟）" : ""}</td><td>${esc(r.label)}</td><td class="num">${sec(r.t)}</td><td class="num">${sec(r.tFirst)}</td><td class="num">${num(u.prompt)}</td><td class="num">${num(u.hit)}</td><td class="num">${num(u.completion)}</td><td class="num">${r.calls || 1}</td><td>${esc(end)}</td></tr>`);
+}
+const HIST_HEAD = ["第几次", "运行", "用时（秒）", "第一个字（秒）", "输入", "命中缓存", "输出", "调用次数", "结束"];
+function setBusy(on) {
+  RUN.busy = on;
+  document.querySelectorAll("[data-run], .runall").forEach(b => (b.disabled = on || !LAB));
+  if (LAB && $("prov")) { $("prov").disabled = on; $("model").disabled = on; }
+  document.querySelectorAll(".stoprun").forEach(b => b.classList.toggle("hidden", !on));
+}
+async function guarded(fn) {
+  if (RUN.busy || !LAB) return;
+  RUN.stop = false; RUN.ctrl = new AbortController(); setBusy(true);
+  try { await fn(); } finally { RUN.ctrl = null; setBusy(false); }
+}
+document.addEventListener("click", e => {
+  if (e.target.closest(".stoprun")) { RUN.stop = true; if (RUN.ctrl) RUN.ctrl.abort(); }
+});
+
+/* ---------- 1 各管什么 ---------- */
+const KINDS = [
+  { text: "compare_prices：比较同一 ASIN 两天的标价", answer: 0, why: "一个能被调用的动作：名字、说明、参数，由程序执行。" },
+  { text: "竞品日报的写法：步骤、输出模板、核对清单", answer: 1, why: "“怎么做”的方法，是写给模型读的文字：Skill。" },
+  { text: "让各种客户端都能读到我们的跟踪表", answer: 2, why: "MCP 是标准接口：包装一次，任何支持 MCP 的客户端都能连。" },
+  { text: "“券和标价分开写”这类业务规则", answer: 1, why: "规则是方法的一部分，写进 Skill，用到时读。" },
+  { text: "价差由程序计算，不让模型自己算", answer: 0, why: "确定的计算交给程序，做成工具，比让模型算可靠。" },
+  { text: "把 read_records 等 3 个工具打包成一个服务，客户端启动它就能发现这些工具", answer: 2, why: "这正是 MCP server：对外提供工具清单，按请求执行。" },
+  { text: "核对清单：每条发现都有来源编号", answer: 1, why: "写完以后怎么自查，也是方法：放进 Skill。" },
+  { text: "连接店铺后台的订单数据，需要用户授权", answer: 2, why: "连接外部系统、处理授权，是 MCP 这一层的事。" }
+];
+let kindScore = "还没做";
+$("kindCheck").onclick = renderSort("kindSort", KINDS, ["工具", "Skill", "MCP"], (right, picked) => {
+  if (picked < KINDS.length) { $("kindFeedback").innerHTML = `<div class="mid">还有 ${KINDS.length - picked} 条没选。</div>`; return; }
+  kindScore = `${right} / ${KINDS.length}`;
+  $("kindFeedback").innerHTML = `<div class="${right === KINDS.length ? "ok" : "bad"}">答对 ${right} / ${KINDS.length}。看每一条下面的说明。</div>`;
+});
+
+/* ---------- 2 MCP 的真实消息 ---------- */
+const j = o => JSON.stringify(o);
+const ARGS = { asin: "B0COMPA001", date_a: "2026-09-10", date_b: "2026-09-11" };
+const MCP_STEPS = [
+  { who: "user", name: "运营", title: "安装：在客户端里登记这个 server", text: "告诉客户端用什么命令启动它。", code: j({ mcpServers: { tracking: { command: "python3", args: ["/你的路径/lab/mcp_server.py"] } } }) },
+  { who: "client", name: "客户端", title: "连接：启动 server，发第一条消息", text: "客户端把 server 当作子进程启动，用标准输入输出通信，每行一条消息。先说明自己支持的协议版本和能力。", code: "→ " + j({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "某客户端", version: "1.0" } } }) },
+  { who: "server", name: "MCP server", title: "回答版本和能力", text: "我支持这个版本，能提供工具（tools）。", code: "← " + j({ jsonrpc: "2.0", id: 1, result: { protocolVersion: "2025-11-25", capabilities: { tools: {} }, serverInfo: { name: "tracking", version: "0.1.0" } } }) },
+  { who: "client", name: "客户端", title: "握手完成", text: "客户端发一条通知，server 不用回复。", code: "→ " + j({ jsonrpc: "2.0", method: "notifications/initialized" }) },
+  { who: "client", name: "客户端", title: "询问工具清单", code: "→ " + j({ jsonrpc: "2.0", id: 2, method: "tools/list" }) },
+  { who: "server", name: "MCP server", title: "返回工具清单", text: "每个工具：名字、说明、参数格式。和 Day 23 的工具说明是同一件事，写得清不清楚，决定模型会不会用对。", code: "← " + j({ jsonrpc: "2.0", id: 2, result: { tools: [EMBED.mcpTool, "……另外 2 个工具"] } }) },
+  { who: "model", name: "模型", title: "模型决定调用", text: "客户端把工具清单和运营的问题一起交给模型，模型提出要调用 compare_prices。", code: "compare_prices(" + j(ARGS) + ")" },
+  { who: "user", name: "运营", title: "授权：同意这次调用", text: "客户端先问运营允不允许。只读工具也要让人知道它在被调用。", code: "允许“tracking”使用 compare_prices 吗？［允许一次］［总是允许］［拒绝］" },
+  { who: "client", name: "客户端", title: "按参数调用", code: "→ " + j({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "compare_prices", arguments: ARGS } }) },
+  { who: "server", name: "MCP server", title: "执行并返回结果", text: "server 调用 Day 23 写好的函数，把结果作为文字返回；出错时 isError 为 true。", code: "← " + j({ jsonrpc: "2.0", id: 3, result: { content: [{ type: "text", text: EMBED.mcpResult }], isError: false } }) },
+  { who: "model", name: "模型", title: "根据结果写日报", text: "结果交回模型，模型继续写。这和 Day 23 的循环一样，只是工具由 MCP server 提供。" }
+];
+let mi = 0;
+function renderMcp() {
+  $("mcpTimeline").innerHTML = MCP_STEPS.slice(0, mi).map((s, i) => `<li><span class="actor ${s.who}">${s.name}</span><b>${i + 1}. ${s.title}</b>${s.text ? `<div class="d">${s.text}</div>` : ""}${s.code ? `<span class="call">${esc(s.code)}</span>` : ""}</li>`).join("") || '<li class="empty">点“下一步”开始。</li>';
+  $("mcpCount").textContent = `${mi} / ${MCP_STEPS.length}`;
+  $("mcpNext").disabled = mi >= MCP_STEPS.length;
+}
+$("mcpNext").onclick = () => { mi = Math.min(mi + 1, MCP_STEPS.length); renderMcp(); };
+$("mcpReset").onclick = () => { mi = 0; renderMcp(); };
+renderMcp();
+document.querySelectorAll("#mcpQuiz select").forEach(s => (s.innerHTML = '<option value="">选一步</option>' + MCP_STEPS.map((x, i) => `<option value="${i + 1}">第 ${i + 1} 步</option>`).join("")));
+let mcpScore = "还没做";
+$("mcpCheck").onclick = () => {
+  const v = q => +document.querySelector(`#mcpQuiz select[data-q="${q}"]`).value;
+  const ok = { install: v("install") === 1, connect: [2, 3, 4].includes(v("connect")), auth: v("auth") === 8 };
+  const right = Object.values(ok).filter(Boolean).length;
+  mcpScore = `${right} / 3`;
+  $("mcpFeedback").innerHTML = `<div class="${right === 3 ? "ok" : "bad"}">答对 ${right} / 3。安装是第 1 步（登记启动命令）；连接是第 2–4 步（启动、握手）；授权是第 8 步（运营同意调用）。分清这三步，出问题时才知道该查哪里。</div>`;
+};
+
+/* ---------- 3 Skill 平时只露出简介 ---------- */
+const SKILLS = [
+  { name: "ad-weekly-report", desc: "汇总广告活动的花费、点击和转化，写广告周报。看广告数据时使用。", full: 1800 },
+  { name: "competitor-daily-report", desc: EMBED.skill.description, vague: "竞品相关", full: 2100, target: true },
+  { name: "competitor-price-notes", desc: "规定竞品价格档案的笔记格式。人工整理价格历史档案时使用。", full: 900 },
+  { name: "inventory-alert", desc: "根据库存和日销估算断货日期，提醒补货。看库存时使用。", full: 1200 },
+  { name: "listing-copy-ja", desc: "写或修改日本站商品标题和五点描述。需要改商品文案时使用。", full: 1500 },
+  { name: "meeting-notes", desc: "把会议记录整理成纪要和待办。整理会议时使用。", full: 1100 },
+  { name: "pdf-reader", desc: "读取 PDF 里的文字和表格。用户给 PDF 文件时使用。", full: 2400 },
+  { name: "review-reply", desc: "按客服规范起草差评回复的日语草稿。处理差评时使用。", full: 1300 }
+];
+const metaTokens = s => Math.round(((s.target && $("vague").checked ? s.vague : s.desc).length + s.name.length) * 0.9 + 12);
+let skillPick = "还没做";
+function renderSkills() {
+  const vague = $("vague").checked;
+  $("skillList").innerHTML = SKILLS.map((s, i) => `<button class="opt" data-i="${i}"><code>${s.name}</code>：${esc(s.target && vague ? s.vague : s.desc)}</button>`).join("");
+  const meta = SKILLS.reduce((a, s) => a + metaTokens(s), 0), full = SKILLS.reduce((a, s) => a + s.full, 0), max = full;
+  const bar = (label, v, cls) => `<div class="bar"><span>${label}</span><div class="track"><div class="fill ${cls}" style="width:${(v / max * 100).toFixed(1)}%"></div></div><span>约 ${v.toLocaleString()}</span></div>`;
+  $("skillMeter").innerHTML = '<p class="label" style="margin:6px 0 0">上下文里要放多少 tokens</p>' + bar("8 个全文都放", full, "e") + bar("只放简介", meta, "b") + bar("简介＋读入 1 个", meta + 2100, "a");
+  $("skillFeedback").innerHTML = "";
+}
+$("vague").onchange = renderSkills;
+$("skillList").addEventListener("click", e => {
+  const b = e.target.closest(".opt"); if (!b) return;
+  const s = SKILLS[+b.dataset.i], vague = $("vague").checked;
+  $("skillList").querySelectorAll(".opt").forEach(x => x.classList.remove("right", "wrong"));
+  b.classList.add(s.target ? "right" : "wrong");
+  let msg;
+  if (s.target) msg = vague ? '<div class="mid">选对了，但只凭“竞品相关”其实很难确定：competitor-price-notes 看起来也像。简介含糊时，模型可能选错，也可能干脆不用。</div>' : '<div class="ok">对。简介里写了“写竞品日报时使用”，模型一眼就能对上。读入它的全文，其他 7 个仍然只占简介那几十个 tokens。</div>';
+  else if (s.name === "competitor-price-notes") msg = '<div class="bad">它管的是“人工整理价格档案”的笔记格式，不是写日报。' + (vague ? "日报 Skill 的简介写得太含糊，两个就分不清了。" : "看简介里的“什么时候用”。") + "</div>";
+  else msg = `<div class="bad">${s.name} 管的是别的事，看它简介里的“什么时候用”。</div>`;
+  skillPick = `${s.target ? "选对" : "选错"}（${s.name}${vague ? "，简介含糊" : ""}）`;
+  $("skillFeedback").innerHTML = msg;
+});
+renderSkills();
+
+/* ---------- 4 写一个 Skill ---------- */
+const FIELDS = { name: "skName", title: "skTitle", description: "skDesc", when: "skWhen", steps: "skSteps", template: "skTpl", checks: "skCheck" };
+const lines = t => t.split("\n").map(x => x.trim()).filter(Boolean);
+const F = () => Object.fromEntries(Object.entries(FIELDS).map(([k, id]) => [k, $(id).value]));
+function skillMd(f) {
+  return ["---", `name: ${f.name}`, `description: ${JSON.stringify(f.description)}`, "---", "",
+    `# ${f.title}`, "", "## 什么时候用", ...lines(f.when).map(x => `- ${x}`), "",
+    "## 执行步骤", ...lines(f.steps).map((x, i) => `${i + 1}. ${x}`), "",
+    "## 输出模板", "", "```markdown", f.template.trim(), "```", "",
+    "## 核对清单", ...lines(f.checks).map(x => `- [ ] ${x}`), ""].join("\n");
+}
+const skillText = () => skillMd(F());
+let lintPass = 0;
+function renderSkill() {
+  const f = F(), text = skillMd(f);
+  const tests = [
+    [/^[a-z0-9]+(-[a-z0-9]+)*$/.test(f.name) && f.name.length <= 64, "name 只用小写字母、数字和连字符，不超过 64 字，和文件夹同名"],
+    [f.description.trim().length > 0 && f.description.length <= 1024, "description 不为空，不超过 1024 字"],
+    [/时使用|时用|时候用|用于|适用/.test(f.description), "description 写了“什么时候用”（模型靠它决定读不读全文）"],
+    [lines(f.steps).length >= 3, "执行步骤至少 3 步"],
+    [lines(f.checks).length >= 3, "核对清单至少 3 条"],
+    [!/sk-[A-Za-z0-9]{8,}|密码|password/i.test(text), "没有 key、密码等敏感信息"],
+    [text.split("\n").length < 500, "全文少于 500 行（太长就拆到 references/ 里）"]
+  ];
+  lintPass = tests.filter(t => t[0]).length;
+  $("skLint").innerHTML = tests.map(([ok, t]) => `<li class="${ok ? "pass" : "fail"}">${t}</li>`).join("");
+  $("skPreview").textContent = text;
+  renderDiff();
+}
+function fillSkill() { Object.entries(FIELDS).forEach(([k, id]) => ($(id).value = EMBED.skill[k])); renderSkill(); }
+Object.values(FIELDS).forEach(id => $(id).addEventListener("input", renderSkill));
+$("skReset").onclick = fillSkill;
+$("skCopy").onclick = e => copy(skillText(), e.target, null);
+$("skDownload").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([skillText()], { type: "text/markdown;charset=utf-8" }));
+  a.download = "SKILL.md"; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+};
+
+/* ---------- 5 真实对照 ---------- */
+const ROLE = "你是亚马逊日本站运营的助理。";
+const MODES = { none: { label: "没有Skill" }, skill: { label: "有Skill" } };
+const NAMES = { none: "没有 Skill", skill: "有 Skill" };
+const LAST = {};
+const sysOf = m => (m === "skill" ? `${ROLE}\n\n下面是本次任务加载的 Skill（${F().name}），请按它执行：\n\n${skillText()}` : ROLE);
+const msgs = m => [{ role: "system", content: sysOf(m) }, { role: "user", content: EMBED.user }];
+const card = m => document.querySelector(`.run[data-mode="${m}"]`);
+function renderDiff() {
+  if (!$("diffBody")) return;
+  const think = provider() === "deepseek" ? ["thinking", '{"type":"disabled"}'] : ["enable_thinking", "false"];
+  const rows = [
+    ["system", `一句角色说明（${chars(ROLE)} 字）`, `一句角色说明＋SKILL.md 全文（共 ${chars(sysOf("skill"))} 字）`, 1],
+    ["user", `Day 22 的 5 条记录、程序计算和问题（${chars(EMBED.user)} 字）`, "同左，一字不差"],
+    ["max_tokens", "4000", "4000"],
+    [think[0], think[1], think[1]]
+  ];
+  $("diffBody").innerHTML = rows.map(r => `<tr class="${r[3] ? "only" : "same"}"><td>${r[0]}${r[3] ? '<span class="tag">唯一不同</span>' : ""}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+  if (!$("bodyBox").classList.contains("hidden")) $("bodyBox").textContent = bodyPreview(msgs($("bodyBox").dataset.m));
+}
+document.querySelectorAll("[data-show]").forEach(b => (b.onclick = () => {
+  const box = $("bodyBox"), m = b.dataset.show;
+  if (!box.classList.contains("hidden") && box.dataset.m === m) { box.classList.add("hidden"); return; }
+  box.dataset.m = m; box.textContent = bodyPreview(msgs(m)); box.classList.remove("hidden");
+}));
+["none", "skill"].forEach(m => buildChecks(card(m), EMBED.checks));
+function renderCmp() {
+  const a = LAST.none, b = LAST.skill, box = $("cmp");
+  if (!a || !b || a.state !== "done" || b.state !== "done") { box.classList.add("hidden"); return; }
+  if (a.provider !== b.provider || a.model !== b.model) { box.textContent = "⚠ 两次用的服务商或模型不一样，不能直接比较。"; box.classList.remove("hidden"); return; }
+  const ua = usageOf(a.usage), ub = usageOf(b.usage);
+  box.innerHTML = `${a.mock || b.mock ? "【模拟数据】" : ""}没有 Skill → 有 Skill：输入 <b>${num(ua.prompt)} → ${num(ub.prompt)} tokens</b>；用时 <b>${sec(a.t)} → ${sec(b.t)} 秒</b>；你的评分 <b>${scoreSum(card("none"))} → ${scoreSum(card("skill"))}</b> / 6。多读的这些 tokens，换来的分数值不值？`;
+  box.classList.remove("hidden");
+}
+RUN.onScore = renderCmp;
+async function runMode(m) {
+  const r = newRun(m, card(m), NAMES[m]);
+  LAST[m] = r; r.skill = m === "skill" ? skillText() : null; renderCmp();
+  try {
+    const out = await chat(msgs(m), { label: MODES[m].label, onUpdate: x => { Object.assign(r, x); r.calls = 1; renderRun(r); } });
+    Object.assign(r, out); r.calls = 1; r.state = "done";
+  } catch (e) { failRun(r, e); }
+  endRun(r, "runHist");
+  renderCmp();
+  return r.state === "done";
+}
+document.querySelectorAll("[data-run]").forEach(b => (b.onclick = () => guarded(() => runMode(b.dataset.run))));
+$("runAll").onclick = () => guarded(async () => { for (const m of ["none", "skill"]) { if (RUN.stop || !(await runMode(m))) break; } });
+fillSkill();
+renderConn("conn", 26, renderDiff);
+
+/* ---------- 6 自测 ---------- */
+const QUIZ = [
+  { ask: "Skill 和 MCP 怎么分工？", opts: ["Skill 写“怎么做”，MCP 提供“能连到什么”", "两者是一回事，只是名字不同", "MCP 写方法，Skill 负责连数据"], right: 0, why: "Skill 是给模型读的方法说明；MCP 是把工具和数据接到客户端的标准接口。" },
+  { ask: "MCP server 返回的工具清单里，什么最影响模型会不会用对？", opts: ["工具名字好不好听", "说明和参数格式写得清不清楚", "工具越多越好"], right: 1, why: "和 Day 23 一样：模型只能看说明决定什么时候用、参数怎么填。" },
+  { ask: "为什么 Skill 平时只放名字和简介？", opts: ["全文太长，全放进来会占满上下文；用得上时再读全文", "模型读不懂全文", "为了保密"], right: 0, why: "这就是按需读取：装再多 Skill，平时也只占很少的上下文。" },
+  { ask: "客户端调用 MCP 工具前问运营“允许吗？”，这一步属于？", opts: ["安装", "连接", "授权"], right: 2, why: "安装是登记启动命令，连接是启动并握手，授权是人同意这次调用。" }
+];
+renderQuiz(QUIZ);
+
+/* ---------- 7 生成记录 ---------- */
+$("makeRecord").onclick = () => {
+  const done = ["none", "skill"].map(m => LAST[m]).filter(Boolean);
+  const mock = done.some(r => r.mock);
+  const who = done.length ? `${PROV[done[0].provider].name} · 模型 ${done[0].model}` + (done.some(r => r.provider !== done[0].provider || r.model !== done[0].model) ? "（⚠ 两次用的服务商或模型不一样）" : "") : "（还没有运行）";
+  const part = m => LAST[m] ? `得分 ${scoreSum(card(m))} / 6（逐项：${scoreOf(card(m)).join(" ")}）` : "还没运行";
+  const answers = ["none", "skill"].filter(m => LAST[m] && LAST[m].text).map(m => `### ${NAMES[m]}（第 ${LAST[m].no} 次运行）\n\n${LAST[m].text.trim()}`);
+  $("record").value = [
+    "# Day 26 自学记录", "",
+    `- 第 1 步（工具／Skill／MCP 分类）：答对 ${kindScore}`,
+    `- 第 2 步：看到第 ${mi} / ${MCP_STEPS.length} 步；安装、连接、授权：答对 ${mcpScore}`,
+    `- 第 3 步（选哪个 Skill）：${skillPick}`,
+    `- 第 4 步（SKILL.md 检查）：通过 ${lintPass} / 7`, "",
+    `## 第 5 步：真实对照（${mock ? "模拟数据，不能作为结论" : "真实调用"}）`, who, "",
+    mdTable(HIST_HEAD, tableRows("runHist")), "",
+    `- 没有 Skill：${part("none")}`, `- 有 Skill：${part("skill")}`, "",
+    "## 我的 SKILL.md", "", "````markdown", skillText().trim(), "````", "",
+    "## 我的结论", $("conclusion").value.trim() || "（未填写）", "",
+    `自测完成 ${quizDone()} / ${QUIZ.length} 题。`,
+    ...(answers.length ? ["", "## 附：最近一次的回答原文", "", answers.join("\n\n")] : [])
+  ].join("\n");
+  $("record").classList.remove("hidden");
+  $("copyRecord").disabled = false;
+};
+$("copyRecord").onclick = e => copy($("record").value, e.target, $("record"));
+</script>
+</body>
+</html>

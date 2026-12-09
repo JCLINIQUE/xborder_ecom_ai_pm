@@ -536,7 +536,15 @@
                 </details>
               </td>
               <td><span class="day-label">目标</span>能说清一次调用的输入、输出、费用和等待时间从哪来，解释为什么前缀稳定会影响成本与速度，以及什么时候值得开推理。</td>
-              <td><span class="day-label">产出</span>调用解剖笔记：标注过的请求与返回，缓存命中与推理模式两张对照表（结果、token、耗时）。</td>
+              <td><span class="day-label">产出</span>调用解剖笔记：标注过的请求与返回，缓存命中与推理模式两张对照表（结果、token、耗时）。
+                <div class="day-attachments" id="day22-materials">
+                  <strong>自学课件与实验</strong>
+                  <ul>
+                    <li><a href="attachments/12.%20agent-practice/Day22-一次模型调用.html">互动课件：一次模型调用里发生了什么（第 4 步在页面里真实对照推理）</a></li>
+                    <li><a href="attachments/12.%20agent-practice/lab/README.md">实验说明：本地小助手、你自己的 API Key、选做脚本</a></li>
+                  </ul>
+                </div>
+              </td>
             </tr>
             <tr id="day-23" data-study-day="46-23" data-mode="meeting">
               <th scope="row"><span class="day-number">Day 23</span></th>
@@ -555,7 +563,16 @@
                 </details>
               </td>
               <td><span class="day-label">目标</span>能读懂并解释一条 Agent 执行轨迹：谁决定下一步、工具说明怎样影响调用、计划在什么情况下有用。</td>
-              <td><span class="day-label">产出</span>可运行的最小日报 Agent、一条标注过的执行轨迹、工具说明改前改后对照，以及有无计划的对照记录。</td>
+              <td><span class="day-label">产出</span>可运行的最小日报 Agent、一条标注过的执行轨迹、工具说明改前改后对照，以及有无计划的对照记录。
+                <div class="day-attachments" id="day23-materials">
+                  <strong>自学课件与实验</strong>
+                  <ul>
+                    <li><a href="attachments/12.%20agent-practice/Day23-手写最小Agent.html">互动课件：手写最小 Agent</a></li>
+                    <li><a href="attachments/12.%20agent-practice/lab/lab23.py">最小 Agent 骨架 lab23.py</a></li>
+                    <li><a href="attachments/12.%20agent-practice/lab/README.md">实验说明：本地小助手、你自己的 API Key、选做脚本</a></li>
+                  </ul>
+                </div>
+              </td>
             </tr>
             <tr id="day-24" data-study-day="46-24" data-mode="meeting">
               <th scope="row"><span class="day-number">Day 24</span></th>
@@ -574,13 +591,28 @@
                 </details>
               </td>
               <td><span class="day-label">目标</span>能说明每一轮模型看到了什么、为什么这样取舍，并给出记忆的记录、读取、确认与删除规则。</td>
-              <td><span class="day-label">产出</span>两种上下文策略的初步对照、记忆设计说明（记什么、何时读、谁确认、怎么删）和可切换策略的 Agent 版本。</td>
+              <td><span class="day-label">产出</span>两种上下文策略的初步对照、记忆设计说明（记什么、何时读、谁确认、怎么删）和可切换策略的 Agent 版本。
+                <div class="day-attachments" id="day24-materials">
+                  <strong>自学课件与实验</strong>
+                  <ul>
+                    <li><a href="attachments/12.%20agent-practice/Day24-上下文与记忆.html">互动课件：上下文与记忆（第 3 步真实对照全量、按需、按需＋记忆）</a></li>
+                    <li><a href="attachments/12.%20agent-practice/lab/README.md">实验说明：本地小助手、你自己的 API Key、选做脚本</a></li>
+                  </ul>
+                </div>
+              </td>
             </tr>
             <tr id="day-25" data-study-day="46-25" data-mode="independent">
               <th scope="row"><span class="day-number">Day 25</span><span class="session-kind">独立练习</span></th>
               <td><span class="day-label">教学安排</span><strong class="lesson-topic">跑完上下文对照实验</strong>用 Day 19 的全部开发样例分别运行两种上下文策略，按同一规则逐条评分，记录结果、token、耗时与出错类型；再开启记忆跑一轮，检查偏好是否被正确使用。当天只做对照，不同时改其他因素。</td>
               <td><span class="day-label">目标</span>用数据判断哪种上下文策略适合主项目，说清选择的代价。</td>
-              <td><span class="day-label">产出</span>上下文策略对照表、记忆使用检查和一条产品结论（采用哪种、代价是什么）。</td>
+              <td><span class="day-label">产出</span>上下文策略对照表、记忆使用检查和一条产品结论（采用哪种、代价是什么）。
+                <div class="day-attachments" id="day25-materials">
+                  <strong>练习材料</strong>
+                  <ul>
+                    <li><a href="attachments/12.%20agent-practice/Day24-上下文与记忆.html#s8">练习任务单与记录表模板：Day 24 课件第 8 步</a></li>
+                  </ul>
+                </div>
+              </td>
             </tr>
             <tr id="day-26" data-study-day="46-26" data-mode="meeting">
               <th scope="row"><span class="day-number">Day 26</span></th>
@@ -599,7 +631,17 @@
                 </details>
               </td>
               <td><span class="day-label">目标</span>能区分工具、Skill 与 MCP 的职责，亲手接通一个 MCP server，写出一个能用的 Skill。</td>
-              <td><span class="day-label">产出</span>本地 MCP server、日报 Skill 文件夹、有无 Skill 的对照结果和使用说明。</td>
+              <td><span class="day-label">产出</span>本地 MCP server、日报 Skill 文件夹、有无 Skill 的对照结果和使用说明。
+                <div class="day-attachments" id="day26-materials">
+                  <strong>自学课件与实验</strong>
+                  <ul>
+                    <li><a href="attachments/12.%20agent-practice/Day26-Skills与MCP.html">互动课件：Skills 与 MCP（第 5 步真实对照有无 Skill）</a></li>
+                    <li><a href="attachments/12.%20agent-practice/lab/mcp_server.py">MCP server 模板 mcp_server.py</a></li>
+                    <li><a href="attachments/12.%20agent-practice/lab/skills/competitor-daily-report/SKILL.md">竞品日报 Skill 示例</a></li>
+                    <li><a href="attachments/12.%20agent-practice/lab/README.md">实验说明：本地小助手、你自己的 API Key、选做脚本</a></li>
+                  </ul>
+                </div>
+              </td>
             </tr>
             <tr id="day-27" data-study-day="46-27" data-mode="meeting">
               <th scope="row"><span class="day-number">Day 27</span></th>
@@ -618,7 +660,15 @@
                 </details>
               </td>
               <td><span class="day-label">目标</span>能说明什么任务值得拆给多个 Agent、交接怎样设计，以及要付出的代价。</td>
-              <td><span class="day-label">产出</span>单 Agent 与多 Agent 对照表（结果、token、耗时、出错类型）和拆分取舍说明。</td>
+              <td><span class="day-label">产出</span>单 Agent 与多 Agent 对照表（结果、token、耗时、出错类型）和拆分取舍说明。
+                <div class="day-attachments" id="day27-materials">
+                  <strong>自学课件与实验</strong>
+                  <ul>
+                    <li><a href="attachments/12.%20agent-practice/Day27-子Agent与多Agent.html">互动课件：子 Agent 与多 Agent（第 4 步真实对照单 Agent 与拆开）</a></li>
+                    <li><a href="attachments/12.%20agent-practice/lab/README.md">实验说明：本地小助手、你自己的 API Key、选做脚本</a></li>
+                  </ul>
+                </div>
+              </td>
             </tr>
             <tr id="day-28" data-study-day="46-28" data-mode="meeting">
               <th scope="row"><span class="day-number">Day 28</span></th>
@@ -637,7 +687,15 @@
                 </details>
               </td>
               <td><span class="day-label">目标</span>能把失败归到提示、上下文或运行机制，并用可复测的运行规则修复。</td>
-              <td><span class="day-label">产出</span>Harness 改动记录：3 个故障、对应改动与复测结果（质量、成本、耗时）。</td>
+              <td><span class="day-label">产出</span>Harness 改动记录：3 个故障、对应改动与复测结果（质量、成本、耗时）。
+                <div class="day-attachments" id="day28-materials">
+                  <strong>自学课件与实验</strong>
+                  <ul>
+                    <li><a href="attachments/12.%20agent-practice/Day28-Harness工程.html">互动课件：Harness Engineering（第 4 步真实对照有无程序检查）</a></li>
+                    <li><a href="attachments/12.%20agent-practice/lab/README.md">实验说明：本地小助手、你自己的 API Key、选做脚本</a></li>
+                  </ul>
+                </div>
+              </td>
             </tr>
             <tr id="day-29" data-study-day="46-29" data-mode="independent">
               <th scope="row"><span class="day-number">Day 29</span><span class="session-kind">独立练习</span></th>

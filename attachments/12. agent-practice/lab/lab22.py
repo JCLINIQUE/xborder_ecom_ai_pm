@@ -9,6 +9,7 @@
   python3 lab22.py cache        实验三：KV Cache（上下文缓存）对照
   python3 lab22.py reasoning    实验四：关闭／开启推理对照
   python3 lab22.py web          打开 Day 22 课件，在页面第 4 步里直接跑推理对照
+  python3 lab22.py web --day 24 打开 Day 24 课件（Day 24、26、27、28 都能在页面里真实运行）
 
 常用选项：
   --provider qwen   换成千问（默认 deepseek，与 Day 09 工作台相同）
@@ -31,6 +32,7 @@ import itertools
 import json
 import os
 import random
+import re
 import secrets
 import sys
 import time
@@ -389,12 +391,11 @@ def write_scoring_sheet(cfg, case, answers):
                 f.write(f"\n<details><summary>思考过程（只用来理解模型，不作为结论依据）</summary>\n\n{reasoning}\n\n</details>\n")
     print(f"逐条评分表：{os.path.relpath(path, HERE)}")
 
-# ---------- 网页模式：在 Day 22 课件里直接运行 ----------
+# ---------- 网页模式：在课件里直接运行 ----------
 # 浏览器不允许网页直接调用 DeepSeek／百炼（对方不返回跨域许可），所以由这个只在本机运行的
 # 小助手转发：页面 → 127.0.0.1 → 服务商。Key 只在这台电脑上经过，不保存、不打印。
 
 PAGE_DIR = os.path.realpath(os.path.dirname(HERE))   # 课件所在的文件夹
-PAGE = "Day22-一次模型调用.html"
 LAB_SLOT = b"/*__LAB__*/null"                        # 页面里留给小助手填配置的位置
 WEB_FIELDS = ("model", "messages", "max_tokens", "thinking", "enable_thinking")
 SERVE_TYPES = {".html": "text/html; charset=utf-8", ".md": "text/plain; charset=utf-8",
@@ -402,14 +403,15 @@ SERVE_TYPES = {".html": "text/html; charset=utf-8", ".md": "text/plain; charset=
                ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml"}
 PAGE_CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; "
             "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
-NOT_FOUND = "这个本地小助手只提供 Day 22 课件和 lab 文件夹里的文件。课程首页请直接在文件夹里打开 index.html。"
+NOT_FOUND = "这个本地小助手只提供 Agent 实践周的课件和 lab 文件夹里的文件。课程首页请直接在文件夹里打开 index.html。"
 
 
 def web_body(raw):
-    """只转发课件需要的字段并检查格式；返回（服务商, 请求体, 错误说明）。"""
+    """只转发课件需要的字段并检查格式；返回（服务商, 请求体, 这次运行的名字, 错误说明）。"""
     try:
         data = json.loads(raw.decode("utf-8"))
         provider = data["provider"]
+        label = re.sub(r"[^0-9A-Za-z\u4e00-\u9fff+＋-]", "", str(data.get("label") or ""))[:24]
         body = {k: v for k, v in data["body"].items() if k in WEB_FIELDS}
         msgs = body["messages"]
         ok = (provider in PROVIDERS
@@ -424,10 +426,10 @@ def web_body(raw):
     except (ValueError, KeyError, TypeError, AttributeError):
         ok = False
     if not ok:
-        return None, None, "请求内容不符合课件的格式。"
+        return None, None, None, "请求内容不符合课件的格式。"
     body["messages"] = [{"role": m["role"], "content": m["content"]} for m in msgs]
     body.update(stream=True, stream_options={"include_usage": True})
-    return provider, body, None
+    return provider, body, label, None
 
 
 def thinking_on(body):
@@ -493,14 +495,14 @@ class StreamTally:
             self.finish = ch.get("finish_reason") or self.finish
 
 
-def save_web(lab, provider, body, tally, status):
+def save_web(lab, provider, body, label, tally, status):
     os.makedirs(RESULTS, exist_ok=True)
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-    name = f"day22-web-{stamp}-{next(lab['count']):02d}-{'on' if thinking_on(body) else 'off'}"
+    name = f"day{lab['day']:02d}-web-{stamp}-{next(lab['count']):02d}-{label or ('on' if thinking_on(body) else 'off')}"
     path = os.path.join(RESULTS, name + ("-mock" if lab["mock"] else "") + ".json")
     seconds = lambda x: None if x is None else round(x, 2)
     payload = {
-        "provider": provider, "url": "（模拟模式）" if lab["mock"] else lab["urls"][provider], "status": status,
+        "label": label or None, "provider": provider, "url": "（模拟模式）" if lab["mock"] else lab["urls"][provider], "status": status,
         "request": body,  # 请求体里没有 key：key 只放在请求头里，不保存
         "response": {"content": "".join(tally.content), "reasoning_content": "".join(tally.reasoning),
                      "finish_reason": tally.finish, "usage": tally.usage},
@@ -550,7 +552,7 @@ def make_handler(lab):
             path = urllib.parse.unquote(urllib.parse.urlsplit(self.path).path)
             if path == "/favicon.ico":  # 浏览器会自动要图标，这里没有
                 return self.reply(204, b"", "image/x-icon")
-            rel = PAGE if path == "/" else path.lstrip("/")
+            rel = lab["page_file"] if path == "/" else path.lstrip("/")
             full = os.path.realpath(os.path.join(PAGE_DIR, rel))
             ext = os.path.splitext(full)[1].lower()
             if (any(part.startswith(".") for part in rel.split("/")) or ext not in SERVE_TYPES
@@ -574,7 +576,7 @@ def make_handler(lab):
             length = int(self.headers.get("Content-Length") or 0)
             if not 0 < length <= 400_000:
                 return self.reply_json(413, {"source": "helper", "error": "请求为空或太大。"})
-            provider, body, err = web_body(self.rfile.read(length))
+            provider, body, label, err = web_body(self.rfile.read(length))
             if err:
                 return self.reply_json(400, {"source": "helper", "error": err})
             key = (self.headers.get("X-Api-Key") or "").strip() or lab["env_keys"][provider]
@@ -583,11 +585,12 @@ def make_handler(lab):
                     f"还没有 API Key：在页面里粘贴你自己的 key，或在终端设置 {PROVIDERS[provider]['key_env']} 后重新启动小助手。")})
             if key and not (key.isascii() and key.isprintable() and " " not in key and len(key) <= 300):
                 return self.reply_json(400, {"source": "helper", "error": "API Key 里有多余的字符：重新复制一次，不要带空格或换行。"})
-            self.relay(provider, body, key)
+            self.relay(provider, body, label, key)
 
-        def relay(self, provider, body, key):
+        def relay(self, provider, body, label, key):
             tally = StreamTally()
-            what = f"[{dt.datetime.now():%H:%M:%S}] {'开启' if thinking_on(body) else '关闭'}推理 · {provider} · {body['model']}："
+            name = label or f"{'开启' if thinking_on(body) else '关闭'}推理"
+            what = f"[{dt.datetime.now():%H:%M:%S}] {name} · {provider} · {body['model']}："
             if lab["mock"]:
                 source = mock_stream(provider, body)
             else:
@@ -634,7 +637,7 @@ def make_handler(lab):
                     self.wfile.write(sse({"error": {"message": f"{status}：{broken}。"}}))
                 except OSError:
                     pass
-            path = save_web(lab, provider, body, tally, status)
+            path = save_web(lab, provider, body, label, tally, status)
             print(f"{what}{status}，{time.perf_counter() - tally.start:.1f} 秒（已保存 {os.path.relpath(path, HERE)}）")
 
     return Handler
@@ -651,10 +654,12 @@ def run_web(a):
         models[provider] = a.model
     if a.url:
         urls[provider] = a.url
-    if not os.path.isfile(os.path.join(PAGE_DIR, PAGE)):
-        sys.exit(f"没找到课件 {PAGE}：请保持 lab 文件夹和课件在同一个上级文件夹里。")
+    pages = sorted(f for f in os.listdir(PAGE_DIR) if f.startswith(f"Day{a.day:02d}-") and f.endswith(".html"))
+    if not pages:
+        have = "、".join(f[3:5] for f in sorted(os.listdir(PAGE_DIR)) if f.startswith("Day") and f.endswith(".html"))
+        sys.exit(f"没找到 Day {a.day} 的课件。这个文件夹里有：Day {have}。请保持 lab 文件夹和课件在同一个上级文件夹里。")
     lab = {"token": secrets.token_urlsafe(24), "mock": a.mock, "env_keys": env_keys, "urls": urls,
-           "count": itertools.count(1)}
+           "count": itertools.count(1), "page_file": pages[0], "day": a.day}
     server = None
     for port in ([a.port] if a.port else range(8022, 8032)):
         try:
@@ -672,7 +677,7 @@ def run_web(a):
                    "envKeys": {k: bool(v) for k, v in env_keys.items()},
                    "keyEnv": {k: p["key_env"] for k, p in PROVIDERS.items()}}
     url = f"http://127.0.0.1:{port}/"
-    print(f"Day 22 本地小助手已启动：{url}")
+    print(f"Day {a.day} 本地小助手已启动：{url}")
     print("浏览器会自动打开这个地址；没有打开的话，把地址复制到浏览器。")
     if a.mock:
         print("【模拟模式】不联网、不花钱，回答和数字都是预先写好的，只用来熟悉流程。")
@@ -702,6 +707,7 @@ def main():
     ap.add_argument("--url", help="改用别的服务地址（一般不需要）")
     ap.add_argument("--port", type=int, help="网页模式的端口（默认 8022，被占用时自动往后找）")
     ap.add_argument("--no-open", action="store_true", help="网页模式不自动打开浏览器")
+    ap.add_argument("--day", type=int, default=22, help="网页模式打开第几天的课件，例如 --day 24（默认 22）")
     a = ap.parse_args()
     if a.experiment == "web":
         return run_web(a)

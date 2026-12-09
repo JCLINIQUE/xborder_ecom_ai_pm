@@ -56,6 +56,7 @@ Day 01–04 聚焦**日常竞品跟踪如何辅助运营决策**。Day 01 先区
 | `attachments/9. llm & ai_product/` | [AI 如何获取运营上下文：MCP 三步问答、API 与 Plugin 对照](<attachments/9. llm & ai_product/Day09-AI如何获取运营上下文.md>)；[Day 09 材料与工作台代码入口](<attachments/9. llm & ai_product/README.md>) |
 | `attachments/10. ai-learning/` | [Day 10 · AI 知识学习 PWA](<attachments/10. ai-learning/Day10-AI知识学习PWA.md>)：示范入口、课堂安排、概念来源要求与 Day 13 手机验收 |
 | `attachments/11. ai-interaction/` | [Day 11 材料目录](<attachments/11. ai-interaction/README.md>)；[知 AI PWA 源码与运行说明](<attachments/11. ai-interaction/ai-knowledge-pwa/README.md>)；原有交互讲义保留 |
+| `attachments/12. agent-practice/` | [第四周目录](<attachments/12. agent-practice/README.md>)：Day 22、23、24、26、27、28 的互动自学课件；[实验说明](<attachments/12. agent-practice/lab/README.md>)：用本地小助手和你自己的 API Key 在课件里真实运行，附 MCP server 模板和 Skill 示例 |
 
 ## 首次下载到电脑
 

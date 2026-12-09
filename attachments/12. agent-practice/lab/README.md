@@ -1,30 +1,63 @@
 # 实验：真实的模型调用
 
-Day 22 第 4 步（推理对照）要真实调用模型，先按下面“Day 22 第 4 步”开本地小助手。其余实验是选做：课件里的数字是示意，想亲眼看真实的 token、缓存和工具调用，就运行这里的脚本。只用 Python 自带的库，不需要安装依赖。
+Day 22、24、26、27、28 的课件里各有一步要真实调用模型，先按下面“在课件里真实运行”开本地小助手。其余实验是选做：课件里的数字是示意，想亲眼看真实的 token、缓存和工具调用，就运行这里的脚本。只用 Python 自带的库，不需要安装依赖。
 
 ## 用你自己的 API Key
 
 每位学员用自己的 DeepSeek 或阿里云百炼 key。课程仓库里没有任何 key；你的 key 也不要写进文件、发到群里或提交到 GitHub。两种给法：
 
 - 在终端设置环境变量，只对当前终端窗口有效：`export DEEPSEEK_API_KEY="你的 key"`（Windows PowerShell：`$env:DEEPSEEK_API_KEY="你的 key"`）。
-- 网页模式里，粘贴到第 4 步的输入框。key 只经过这台电脑上的小助手，不保存、不打印，关掉页面就没了。
+- 网页模式里，粘贴到课件的 key 输入框。key 只经过这台电脑上的小助手，不保存、不打印，关掉页面就没了。
 
-## Day 22 第 4 步：在课件里跑推理对照
+## 在课件里真实运行
 
 浏览器不允许网页直接调用 DeepSeek 和百炼（它们的接口不接受网页跨域调用），所以要在电脑上开一个只在本机运行的小助手，由它转发请求：
 
 ```bash
 cd "attachments/12. agent-practice/lab"
-python3 lab22.py web          # Windows：py lab22.py web
+python3 lab22.py web            # 打开 Day 22；Windows：py lab22.py web
+python3 lab22.py web --day 24   # 打开 Day 24；26、27、28 同理
 ```
 
-浏览器会打开 `http://127.0.0.1:8022/`，就是 Day 22 课件本身。到第 4 步点“两次都跑”：两次请求的 messages、模型和 max_tokens 一字不差，只差推理开关。完整的请求和返回保存在 `results/`，里面没有 key。
+浏览器会打开 `http://127.0.0.1:8022/`，就是那一天的课件本身。到要真实运行的那一步，点“都跑”或单独“运行”：
+
+| 课件 | 真实对照什么 | 每次请求只差什么 |
+| --- | --- | --- |
+| Day 22 第 4 步 | 关闭推理和开启推理 | 推理开关 |
+| Day 24 第 3 步 | 全量、按需、按需＋记忆 | 记录怎么给、有没有记忆 |
+| Day 26 第 5 步 | 没有 Skill 和有 Skill | 系统提示里有没有 SKILL.md 全文 |
+| Day 27 第 4 步 | 单 Agent 和拆成 3 个子 Agent＋主 Agent | 一次调用还是四次调用 |
+| Day 28 第 4 步 | 只调用一次和加程序检查（不过就重写一次） | 有没有检查和重写 |
+
+每一次调用的完整请求和返回都保存在 `results/`（文件名以 `day24-web-` 这样开头），里面没有 key。
 
 - 还没有 key、想先看流程：`python3 lab22.py web --mock`（模拟数据，不能用来评分）。
 - 用千问：在页面里把服务商换成“千问（百炼）”，填百炼的 key。
 - 用完回到终端，按 Ctrl+C 关闭小助手。
 
 小助手只监听本机地址，只接受它自己打开的页面发来的请求，也只把请求转发给 DeepSeek 或百炼的官方接口。
+
+## Day 26：MCP server 模板和 Skill 示例
+
+`mcp_server.py` 把 Day 23 的 3 个只读工具（`read_records`、`compare_prices`、`read_own_product`）包装成本地 MCP server，走标准输入输出（stdio），只用 Python 自带的库。
+
+```bash
+python3 mcp_server.py --selftest   # 不用客户端：模拟一次握手、要工具清单、调用工具，打印每一条真实消息
+```
+
+接到支持 MCP 的客户端：在客户端的 MCP 设置里添加一个 stdio server，命令是 `python3`，参数是 `mcp_server.py` 的完整路径。很多客户端用下面这种 JSON 配置：
+
+```json
+{
+  "mcpServers": {
+    "tracking": { "command": "python3", "args": ["/你电脑上的完整路径/lab/mcp_server.py"] }
+  }
+}
+```
+
+连上以后，在客户端里问“比较 B0COMPA001 在 2026-09-10 和 2026-09-11 的标价”，看它调用了哪个工具。客户端问你“允许吗”，那一步就是授权。
+
+`skills/competitor-daily-report/SKILL.md` 是一个写好的“竞品日报”Skill：文件夹名和 `name` 相同，正文写什么时候用、执行步骤、输出模板和核对清单。Day 26 课件第 4 步可以改出你自己的版本。
 
 ## 命令行实验（选做）
 
@@ -83,7 +116,9 @@ python3 lab23.py --provider qwen
 | 页面提示“连不上本地小助手” | 终端里的小助手是否还开着；重新运行 `python3 lab22.py web` |
 | 页面提示“小助手重启过” | 刷新页面 |
 | 端口被占用 | 加 `--port 8123` 换一个端口 |
+| 没找到 Day N 的课件 | 课件和 lab 文件夹要在同一个上级文件夹里；`--day` 后面写数字，例如 `--day 24` |
+| MCP 客户端连不上 | 先跑 `python3 mcp_server.py --selftest`；配置里要写完整路径；Windows 把 `python3` 换成 `py` 或 `python` |
 
 缓存是服务商“尽力而为”的功能，前一两次没命中很正常；可以加 `--pause 15` 拉长间隔再试，如实记录结果。
 
-资料：[DeepSeek 上下文缓存](https://api-docs.deepseek.com/zh-cn/guides/kv_cache) · [DeepSeek 思考模式](https://api-docs.deepseek.com/zh-cn/guides/thinking_mode) · [DeepSeek 工具调用](https://api-docs.deepseek.com/zh-cn/guides/tool_calls) · [百炼上下文缓存](https://help.aliyun.com/zh/model-studio/context-cache) · [百炼深度思考](https://www.alibabacloud.com/help/zh/model-studio/deep-thinking)。核对日期：2026-12-09。
+资料：[MCP：动手写 server](https://modelcontextprotocol.io/docs/develop/build-server) · [Skills 开放标准](https://agentskills.io/specification) · [DeepSeek 上下文缓存](https://api-docs.deepseek.com/zh-cn/guides/kv_cache) · [DeepSeek 思考模式](https://api-docs.deepseek.com/zh-cn/guides/thinking_mode) · [DeepSeek 工具调用](https://api-docs.deepseek.com/zh-cn/guides/tool_calls) · [百炼上下文缓存](https://help.aliyun.com/zh/model-studio/context-cache) · [百炼深度思考](https://www.alibabacloud.com/help/zh/model-studio/deep-thinking)。核对日期：2026-12-09。
