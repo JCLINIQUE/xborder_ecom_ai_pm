@@ -57,6 +57,7 @@ Day 01–04 聚焦**日常竞品跟踪如何辅助运营决策**。Day 01 先区
 | `attachments/10. ai-learning/` | [Day 10 · AI 知识学习 PWA](<attachments/10. ai-learning/Day10-AI知识学习PWA.md>)：示范入口、课堂安排、概念来源要求与 Day 13 手机验收 |
 | `attachments/11. ai-interaction/` | [Day 11 材料目录](<attachments/11. ai-interaction/README.md>)；[知 AI PWA 源码与运行说明](<attachments/11. ai-interaction/ai-knowledge-pwa/README.md>)；原有交互讲义保留 |
 | `attachments/12. agent-practice/` | [第四周目录](<attachments/12. agent-practice/README.md>)：Day 22、23、24、26、27、28 的互动自学课件；[实验说明](<attachments/12. agent-practice/lab/README.md>)：用本地小助手和你自己的 API Key 在课件里真实运行，附 MCP server 模板和 Skill 示例 |
+| `attachments/15. architecture-eval/` | [第三周目录](<attachments/15. architecture-eval/README.md>)：Day 15–19 的互动自学课件（请求与数据流、Workflow 与 Agent、动态执行与 PRD 评审、两次离线评测）；Day 20–21 的任务单在 Day 19 课件末尾；Day 17 可以用你自己的 API Key 在页面里真实运行 |
 
 ## 首次下载到电脑
 

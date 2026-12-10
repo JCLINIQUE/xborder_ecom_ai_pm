@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Day 16｜Workflow、Agent 与 Graph：谁决定下一步</title>
+<style>
+
+:root{--ink:#182c42;--muted:#5b6978;--blue:#194da2;--blue-soft:#e8eef9;--line:#dbe2e9;--light:#f3f6fa;--amber:#8a5a16;--amber-soft:#fbf3e6;--green:#1f6b45;--green-soft:#e7f4ec;--red:#a1332b;--red-soft:#fbeceb}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;color:var(--ink);background:#fff;font:1rem/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:880px;margin:auto;padding:36px 28px 64px}
+a{color:var(--blue);text-underline-offset:3px}
+h1,h2,h3,p{margin:0}
+.crumb{font-size:.875rem;color:var(--muted)}
+h1{font-size:1.75rem;line-height:1.4;margin:6px 0 10px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.chip{font-size:.8125rem;padding:2px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:#fff}
+.lead{color:#3b4d62;margin-top:10px}
+nav.steps{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);margin:22px -28px 0;padding:8px 28px;display:flex;gap:6px 16px;overflow-x:auto;white-space:nowrap;font-size:.875rem}
+nav.steps a{text-decoration:none;color:var(--muted)}
+nav.steps a:hover{color:var(--blue)}
+section{margin-top:34px;padding-top:6px}
+h2{font-size:1.3rem;line-height:1.5;display:flex;gap:10px;align-items:baseline}
+h2 .no{font:600 .875rem/1 ui-monospace,SFMono-Regular,monospace;color:#fff;background:var(--blue);border-radius:6px;padding:5px 7px}
+.intro{margin:10px 0 14px;color:#2d4157}
+.take{margin-top:14px;padding:11px 15px;background:var(--light);border-left:3px solid var(--blue);font-size:.9375rem}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px;background:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.label{font-size:.8125rem;color:var(--muted);margin-bottom:6px;font-weight:600}
+pre.code{margin:0;font:.84rem/1.8 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word;background:var(--light);border-radius:8px;padding:12px 14px;color:#33465c}
+.hot{font:inherit;color:var(--blue);background:var(--blue-soft);border:1px dashed #8aa6d6;border-radius:4px;padding:0 3px;cursor:pointer}
+.hot:hover,.hot.on{background:var(--blue);color:#fff;border-style:solid}
+.hot:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.explain{margin-top:12px;min-height:3.6em;padding:10px 14px;border-radius:8px;background:var(--amber-soft);color:#4a3a1c;font-size:.9375rem}
+button.btn{font:inherit;font-size:.9rem;border:1px solid var(--blue);color:var(--blue);background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+button.btn:hover{background:var(--blue-soft)}
+button.btn.primary{background:var(--blue);color:#fff}
+button.btn.primary:hover{background:#123d82}
+button.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stack{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.msg{font-size:.8125rem;padding:4px 9px;border-radius:6px;border:1px solid var(--line);background:#fff}
+.msg.sys{background:#eef1f6}.msg.usr{background:var(--blue-soft)}.msg.asst{background:var(--green-soft)}.msg.new{outline:2px solid var(--amber)}
+.bars{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+.bar{display:grid;grid-template-columns:64px 1fr 92px;gap:8px;align-items:center;font-size:.8125rem}
+.track{height:14px;background:var(--light);border-radius:4px;overflow:hidden;display:flex}
+.fill{height:100%;background:#8aa6d6}.fill.rep{background:#c9d6ec}
+.fill.hit{background:var(--green)}.fill.miss{background:#d77b5d}
+.blocks{display:flex;gap:4px;margin:10px 0;min-height:44px}
+.block{border-radius:6px;padding:4px 8px;font-size:.78rem;line-height:1.35;color:#fff;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:112px}
+@media(max-width:760px){.blocks{flex-wrap:wrap}.block{min-width:0;flex:1 1 40%!important}}
+.block small{display:block;opacity:.85}
+.b-time{background:#8a5a16}.b-rules{background:#194da2}.b-data{background:#4f7a3a}.b-q{background:#6b4fa0}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:12px 0}
+.controls label{font-size:.9rem;display:flex;gap:8px;align-items:center;cursor:pointer}
+.result{margin-top:12px;font-size:.9375rem}
+.split{height:18px;border-radius:5px;overflow:hidden;display:flex;background:var(--light);margin:6px 0}
+.legend{font-size:.8125rem;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font-size:.84rem;margin-top:12px}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:var(--light);font-weight:600}
+td.num,th.num{text-align:right;white-space:nowrap}
+.tasks{margin:14px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.tasks li{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:.9375rem}
+details summary{cursor:pointer;color:var(--blue);font-size:.875rem;margin-top:4px}
+details p{margin-top:6px;font-size:.9rem;color:#2d4157}
+ol.steps-list{margin:10px 0;padding-left:22px}
+ol.steps-list li+li{margin-top:4px}
+.trap{background:var(--red-soft);color:#5d1f1a;border-radius:8px;padding:9px 13px;font-size:.9rem;margin:10px 0}
+.score h3{font-size:1rem;margin-bottom:8px}
+.score label{display:flex;gap:8px;align-items:flex-start;font-size:.875rem;padding:4px 0;cursor:pointer}
+.score input[type=checkbox]{margin-top:5px;accent-color:var(--blue);flex:0 0 auto}
+.score .total{margin-top:8px;font-weight:600}
+.score .wait{margin-top:8px;font-size:.875rem;display:flex;gap:6px;align-items:center}
+input[type=number]{width:72px;font:inherit;padding:2px 6px;border:1px solid var(--line);border-radius:6px}
+textarea{width:100%;font:inherit;font-size:.9rem;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:76px;resize:vertical}
+.quiz{display:flex;flex-direction:column;gap:12px}
+.q{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.q p.ask{font-weight:600;margin-bottom:8px}
+.q .opts{display:flex;flex-direction:column;gap:6px}
+.q button.opt{text-align:left;font:inherit;font-size:.9rem;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;color:var(--ink)}
+.q button.opt:hover{border-color:var(--blue)}
+.q button.opt.right{background:var(--green-soft);border-color:var(--green)}
+.q button.opt.wrong{background:var(--red-soft);border-color:var(--red)}
+.q .why{margin-top:8px;font-size:.9rem;color:#2d4157;display:none}
+.q.done .why{display:block}
+.note{font-size:.8125rem;color:var(--muted);margin-top:8px}
+.hidden{display:none}
+footer{margin-top:40px;padding-top:14px;border-top:1px solid var(--line);font-size:.8125rem;color:var(--muted)}
+footer a{margin-right:10px}
+@media(max-width:760px){main{padding:24px 16px 48px}nav.steps{margin:18px -16px 0;padding:8px 16px}h1{font-size:1.45rem}.two,.controls{grid-template-columns:1fr}.bar{grid-template-columns:56px 1fr 80px}table{font-size:.78rem}th,td{padding:5px 4px}}
+@media print{nav.steps{display:none}.hot{border:0;background:none;color:inherit}}
+.small{font-size:.9rem;color:#2d4157}
+.ok{color:var(--green)}
+.badge{display:inline-block;font-size:.75rem;line-height:1.6;padding:0 8px;margin-left:8px;border-radius:999px;background:var(--amber-soft);color:var(--amber);border:1px solid #e4c99a}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:10px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:.8125rem;font-weight:600;color:var(--muted)}
+.form .wide{grid-column:1/-1}
+.form input,.form select,.form textarea{font:inherit;font-size:.9rem;font-weight:400;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.form input:disabled,.form select:disabled{background:var(--light)}
+.mockbar{margin-top:10px;padding:8px 12px;border-radius:8px;background:var(--amber-soft);color:#4a3a1c;font-size:.875rem}
+table.diff{margin-top:4px}
+table.diff td{font-size:.84rem;overflow-wrap:anywhere;word-break:break-word}
+table.diff td:first-child{font:.8rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}
+table.diff tr.same td{color:var(--muted)}
+table.diff tr.only td{background:var(--amber-soft);color:#4a3a1c;font-weight:600}
+.tag{display:inline-block;margin-left:6px;font:600 .7rem/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#fff;background:var(--amber);border-radius:4px;padding:0 5px}
+pre.reqbox{margin-top:10px;max-height:360px;overflow:auto}
+.runbar{margin:14px 0 12px}
+.runs{display:grid;gap:14px}
+.runs.n2{grid-template-columns:1fr 1fr}
+.runs.n3{grid-template-columns:1fr 1fr 1fr}
+.runhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.score .runhead h3{margin:0}
+.status{font-size:.875rem;color:var(--muted);min-height:1.6em}
+.status.err{color:var(--red);white-space:pre-wrap}
+.metrics{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.metrics span{font-size:.78rem;padding:1px 8px;border-radius:6px;background:var(--light);border:1px solid var(--line)}
+.answer{margin-top:8px;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:.875rem;line-height:1.7;background:var(--light);border-radius:8px;padding:10px 12px}
+.answer.empty{color:var(--muted)}
+.cmp{margin-top:12px;padding:10px 14px;border-radius:8px;background:var(--green-soft);font-size:.9375rem}
+.tablewrap{overflow-x:auto;margin-top:12px}
+.tablewrap table{margin-top:0;min-width:560px}
+.feedback{margin-top:10px;font-size:.9375rem}
+.feedback .ok,.feedback .bad,.feedback .mid{border-radius:8px;padding:9px 13px;margin-top:6px}
+.feedback .ok{background:var(--green-soft);color:#174a31}
+.feedback .bad{background:var(--red-soft);color:#5d1f1a}
+.feedback .mid{background:var(--amber-soft);color:#4a3a1c}
+.feedback ul{margin:6px 0 0;padding-left:20px}
+.opts{display:flex;flex-direction:column;gap:6px}
+button.opt{text-align:left;font:inherit;font-size:.9rem;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;color:var(--ink)}
+button.opt:hover{border-color:var(--blue)}
+button.opt.right{background:var(--green-soft);border-color:var(--green)}
+button.opt.wrong{background:var(--red-soft);border-color:var(--red)}
+.sort{display:flex;flex-direction:column;gap:8px}
+.sort .item{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.9rem;background:#fff}
+.sort .item.right{border-color:var(--green);background:var(--green-soft)}
+.sort .item.wrong{border-color:var(--red);background:var(--red-soft)}
+.sort .item .why{grid-column:1/-1;font-size:.84rem;color:#2d4157;display:none}
+.sort.checked .item .why{display:block}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:0 0 auto}
+.seg button{font:inherit;font-size:.8125rem;border:0;border-left:1px solid var(--line);background:#fff;color:var(--muted);padding:4px 10px;cursor:pointer}
+.seg button:first-child{border-left:0}
+.seg button.on{background:var(--blue);color:#fff}
+.actor{display:inline-block;font-size:.75rem;font-weight:600;border-radius:4px;padding:1px 7px;margin-right:6px;color:#fff;vertical-align:1px}
+.actor.app,.actor.user{background:#5b6978}.actor.model{background:var(--blue)}.actor.program,.actor.server{background:var(--green)}.actor.client{background:#6b4fa0}
+.timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.timeline li{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.9rem;background:#fff}
+.timeline li.empty{color:var(--muted);border-style:dashed}
+.timeline li.pick{cursor:pointer}
+.timeline li.pick:hover{border-color:var(--blue)}
+.timeline li.sel{outline:2px solid var(--amber)}
+.timeline li.bad{border-color:var(--red);background:var(--red-soft)}
+.timeline .d{font-size:.85rem;color:#3b4d62;margin-top:3px}
+.call{display:block;font:.78rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--light);border-radius:6px;padding:4px 8px;margin-top:5px;white-space:pre-wrap;word-break:break-word;color:#33465c}
+.meter{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.meter .bar{grid-template-columns:118px 1fr 96px}
+.fill.a{background:#194da2}.fill.b{background:#4f7a3a}.fill.c{background:#8a5a16}.fill.d{background:#6b4fa0}.fill.e{background:#a1332b}.fill.f{background:#8aa6d6}
+.big{font-size:1.15rem;font-weight:600}
+.subs{margin-top:8px;display:grid;gap:6px}
+.sub{border:1px dashed var(--line);border-radius:8px;padding:6px 9px;font-size:.8125rem}
+.sub b{font-weight:600}
+.sub pre{margin:4px 0 0;max-height:150px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:.78rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:#33465c}
+.checklist{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.84rem}
+.checklist li::before{content:"○ ";color:var(--muted)}
+.checklist li.pass::before{content:"✓ ";color:var(--green)}
+.checklist li.fail{color:var(--red)}
+.checklist li.fail::before{content:"✗ ";color:var(--red)}
+@media(max-width:760px){.form{grid-template-columns:1fr}table.diff td:first-child{white-space:normal}.runs.n2,.runs.n3{grid-template-columns:1fr}.meter .bar{grid-template-columns:84px 1fr 78px}.sort .item{grid-template-columns:1fr}}
+/* ---------- 第三周共用 ---------- */
+.lanewrap{overflow-x:auto;margin-top:6px}
+.lanes{display:grid;grid-template-columns:78px repeat(7,minmax(72px,1fr));min-width:620px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.lanes .ln{font-size:.75rem;font-weight:600;color:#fff;padding:6px 8px;display:flex;align-items:center;line-height:1.35}
+.lanes .ln.l0{background:#5b6978}.lanes .ln.l1{background:var(--green)}.lanes .ln.l2{background:var(--blue)}
+.lanes .cell{border-top:1px solid #eef1f5;border-left:1px dashed #e3e8ee;padding:6px 4px;min-height:60px;display:flex;align-items:center;justify-content:center}
+.lanes button.st{font:inherit;font-size:.75rem;line-height:1.35;border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 6px;cursor:pointer;color:var(--ink);width:100%}
+.lanes button.st b{display:block;font:600 .8rem/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted)}
+.lanes button.st.seen{background:var(--light)}
+.lanes button.st.on{border-color:var(--amber);background:var(--amber-soft);outline:2px solid var(--amber)}
+.stop{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+.stop h3{font-size:1rem;margin:0 0 4px}
+.stop dl{display:grid;grid-template-columns:76px 1fr;gap:6px 12px;margin:8px 0 0;font-size:.9rem}
+.stop dt{color:var(--muted);font-weight:600;font-size:.8125rem;padding-top:2px}
+.stop dd{margin:0}
+.stop pre.code{margin-top:6px;font-size:.78rem}
+code.path,.stop code{font:.78rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--light);border-radius:4px;padding:0 5px;word-break:break-all}
+.bl{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.bitem{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.bitem.err{border-color:var(--red)}
+.bhead{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.bhead b.no{font:600 .8rem/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#fff;background:var(--blue);border-radius:5px;padding:0 6px}
+.bhead .sp{flex:1}
+.bgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px 10px}
+.bgrid label{display:flex;flex-direction:column;gap:3px;font-size:.78rem;font-weight:600;color:var(--muted)}
+.bgrid input,.bgrid select,.bgrid textarea,.inl input,.inl select{font:inherit;font-size:.875rem;font-weight:400;color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:#fff;min-height:0;width:100%}
+.bgrid textarea{min-height:56px}
+.bgrid .w2{grid-column:span 2}.bgrid .w3{grid-column:1/-1}
+.bgrid label.cb{flex-direction:row;align-items:center;gap:6px;font-weight:400;color:var(--ink);font-size:.84rem;cursor:pointer}
+.bgrid label.cb input{width:auto}
+button.mini{font:inherit;font-size:.78rem;border:1px solid var(--line);background:#fff;border-radius:6px;padding:2px 8px;cursor:pointer;color:var(--muted)}
+button.mini:hover{border-color:var(--blue);color:var(--blue)}
+button.mini:disabled{opacity:.4;cursor:default}
+.svgwrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:#fff}
+.svgwrap svg{display:block}
+.ver{display:inline-block;font-size:.75rem;font-weight:600;border-radius:999px;padding:0 9px;line-height:1.7;white-space:nowrap}
+.ver.ok{background:var(--green-soft);color:var(--green)}.ver.bad{background:var(--red-soft);color:var(--red)}.ver.mid{background:var(--amber-soft);color:var(--amber)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font:inherit;font-size:.8rem;border:1px solid var(--line);background:#fff;border-radius:999px;padding:1px 10px;cursor:pointer;color:var(--muted)}
+.chips button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+pre.out{margin:8px 0 0;font:.84rem/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;white-space:pre-wrap;word-break:break-word;background:var(--light);border-radius:8px;padding:10px 12px;color:#2d4157;max-height:300px;overflow:auto}
+td.agree{background:var(--green-soft)}td.differ{background:var(--red-soft)}td.c{text-align:center}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.split2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.mutedbox{background:var(--light);border-radius:8px;padding:9px 12px;font-size:.9rem;margin-top:8px}
+@media(max-width:760px){.bgrid{grid-template-columns:1fr}.bgrid .w2{grid-column:auto}.split2{grid-template-columns:1fr}.stop dl{grid-template-columns:1fr}.stop dt{padding-top:6px}}
+footer a{overflow-wrap:anywhere}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+details.bitem>summary{list-style:none;cursor:pointer;margin:0}
+details.bitem>summary::-webkit-details-marker{display:none}
+details.bitem>summary .sum{font-size:.875rem;color:var(--ink)}
+details.bitem>summary .sum small{color:var(--muted)}
+details.bitem[open]>summary{margin-bottom:8px}
+details.bitem>summary::after{content:"展开";font-size:.75rem;color:var(--blue)}
+details.bitem[open]>summary::after{content:"收起"}
+@media(max-width:760px){.three{grid-template-columns:1fr}}
+ul.dots{margin:0;padding-left:18px;font-size:.875rem}
+ul.dots li+li{margin-top:4px}
+.gwork{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;align-items:start}
+.gwork .bgrid{grid-template-columns:1fr 1fr}
+.gwork .bgrid .w3{grid-column:1/-1}.gwork .bgrid .w2{grid-column:1/-1}
+@media(max-width:760px){.gwork{grid-template-columns:minmax(0,1fr)}.gwork .bgrid{grid-template-columns:1fr}}
+details.bitem>summary.bhead{flex-wrap:nowrap}
+details.bitem>summary .sum{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.bitem>summary .sp{display:none}
+details.bitem>summary .mini,details.bitem>summary::after{white-space:nowrap;flex:0 0 auto}
+.seg button{white-space:nowrap}
+.sort .seg{flex-wrap:wrap;max-width:100%}
+.seg{flex-wrap:wrap;max-width:100%}
+.rubgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 10px;font-size:.84rem}
+.rubgrid label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.rubgrid input{accent-color:var(--blue)}
+.tablewrap table.cmpt{min-width:0}
+.sc .seg button{padding:4px 12px}
+details.mutedbox>summary{cursor:pointer;color:var(--blue);font-size:.875rem}
+@media(max-width:760px){.rubgrid{grid-template-columns:1fr 1fr}}
+a.btn{font-size:.9rem;border:1px solid var(--blue);color:var(--blue);background:#fff;border-radius:8px;padding:6px 12px;text-decoration:none;display:inline-block;line-height:1.75}
+a.btn:hover{background:var(--blue-soft)}
+th.c{text-align:center}
+#graph svg .n rect{fill:#fff;stroke-width:2}
+#graph svg .n.hl rect{fill:#e8eef9;stroke-width:3}
+#graph svg .n.cur rect{fill:#fbf3e6;stroke:#8a5a16;stroke-width:3.5}
+#graph svg .e path{stroke:#8794a3;stroke-width:1.6;fill:none}
+#graph svg .e.fail path{stroke:#a1332b;stroke-dasharray:5 4}
+#graph svg .e.hl path{stroke:#194da2;stroke-width:3}
+#graph svg .e.cur path{stroke:#8a5a16;stroke-width:3.5}
+#graph svg .e text{font-size:11px;fill:#5b6978;paint-order:stroke;stroke:#fff;stroke-width:4px}
+#graph svg .e.fail text{fill:#a1332b}
+#gState{margin-top:0}
+#gState th{width:84px;white-space:nowrap}
+#gState.hl{outline:2px solid var(--blue);outline-offset:2px}
+.timeline .call{margin-top:4px}
+</style>
+</head>
+<body>
+<main>
+  <p class="crumb"><a href="../../index.html#day-16">课程首页 · 第三周 架构讲练、PRD 评审与评测入门</a></p>
+  <h1>Day 16｜Workflow、Agent 与 Graph：谁决定下一步</h1>
+  <div class="meta"><span class="chip">课后自学</span><span class="chip">约 45 分钟</span><span class="chip">只读图、画图，不写代码</span><span class="chip">案例：竞品 A 的日报</span></div>
+  <p class="lead">同一个资料整理任务，可以由程序规定每一步（<strong>Workflow</strong>），也可以让模型看完结果再选下一步（<strong>Agent</strong>）。今天读懂一张执行图，再画出你主项目的执行图：谁决定下一步、什么时候停、失败了去哪。</p>
+
+  <nav class="steps" aria-label="本课步骤">
+    <a href="#s1">1 两种做法</a><a href="#s2">2 读一张图</a><a href="#s3">3 Demo 里的两种</a><a href="#s4">4 画你的执行图</a><a href="#s5">5 自测</a><a href="#s6">6 交作业</a>
+  </nav>
+
+  <section id="s1">
+    <h2><span class="no">1</span>同一个任务，两种做法</h2>
+    <p class="intro">任务：整理竞品 A 9 月 11 日的资料，写日报草稿。资料有 A-1、A-2 两条记录（A-2 展示了 2,000 日元券，资格未知）、9 月 10 日的截图 A-1-I，以及一条缺观察时间的 A-X。点“走一步”，两边同时往下走。</p>
+    <div class="card">
+      <div class="row"><button class="btn primary" id="wfStep">走一步</button><button class="btn" id="wfAll">全部显示</button><button class="btn" id="wfReset">重来</button>
+        <label class="small" style="display:flex;gap:6px;align-items:center;cursor:pointer;margin-left:6px"><input type="checkbox" id="surprise">资料里多了一份没见过的“促销日历.pdf”</label></div>
+      <div class="split2" style="margin-top:12px">
+        <div><p class="label">Workflow：程序按画好的连线走</p><ol class="timeline" id="wfList"></ol></div>
+        <div><p class="label">Agent：模型看完结果再选下一步</p><ol class="timeline" id="agList"></ol></div>
+      </div>
+      <div class="tablewrap hidden" id="wfCmpWrap"><table><thead><tr><th></th><th>Workflow</th><th>Agent</th></tr></thead><tbody id="wfCmp"></tbody></table></div>
+    </div>
+    <p class="intro" style="margin-top:16px">下面 4 个任务，更适合哪一种？</p>
+    <div class="card">
+      <div class="sort" id="pickSort"></div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="pickCheck">检查</button></div>
+      <div class="feedback" id="pickFeedback" aria-live="polite"></div>
+    </div>
+    <p class="take"><strong>记住：</strong>能事先画出全部步骤和分支，用 Workflow：便宜、稳定、好评测。下一步取决于中途看到什么，才用 Agent：更灵活，但要给它工具清单、轮数上限和停止条件，还要评测它选得对不对。很多产品是两者组合：外面是 Workflow，某一步里放一个 Agent。</p>
+  </section>
+
+  <section id="s2">
+    <h2><span class="no">2</span>读一张执行图（Graph）</h2>
+    <p class="intro">这是上面那个 Agent 的执行图。先点下面的词，看它在图上指什么；再选一种情况，点“走一步”看它怎么跑。</p>
+    <div class="card">
+      <div class="chips" id="concepts"></div>
+      <div class="explain" id="conceptBox">← 点一个词。</div>
+      <div class="svgwrap" id="graph"></div>
+      <div class="row" style="margin-top:10px">
+        <span class="seg" id="caseSeg"><button type="button" data-c="ok" class="on">正常</button><button type="button" data-c="fail">第 2 次工具失败</button><button type="button" data-c="loop">模型停不下来</button></span>
+        <button class="btn primary" id="gStep">走一步</button><button class="btn" id="gReset">重来</button>
+      </div>
+      <div class="split2" style="margin-top:10px">
+        <div class="mutedbox" id="gText" aria-live="polite">点“走一步”开始。</div>
+        <div><p class="label" style="margin:8px 0 4px">状态（每走一步都更新）</p><table id="gState"><tbody></tbody></table></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <p class="label">想一想</p>
+      <p class="small">如果把“到 6 轮了吗？”这个节点删掉，会怎样？</p>
+      <div class="opts" id="limitOpts" style="margin-top:8px">
+        <button class="opt" data-o="0">A. 没影响，模型最后总会说“完成”</button>
+        <button class="opt" data-o="1">B. 模型一直想再查时，循环停不下来，时间和费用都没有上限</button>
+        <button class="opt" data-o="2">C. 工具就不能用了</button>
+      </div>
+      <div class="feedback" id="limitFeedback" aria-live="polite"></div>
+    </div>
+    <p class="take"><strong>记住：</strong>读一张执行图，先找<strong>开始和结束</strong>，再看每个<strong>分支由谁判断</strong>（程序还是模型），然后找<strong>循环</strong>：它靠什么停下来；最后看每个可能失败的步骤，<strong>失败去哪</strong>。</p>
+  </section>
+
+  <section id="s3">
+    <h2><span class="no">3</span>Day 09 工作台里的两种</h2>
+    <div class="two">
+      <div class="card">
+        <p class="label">流程编排：程序照着图走（Workflow）</p>
+        <ul class="dots">
+          <li>5 种节点：读取资料、大模型、条件分支、内容复核、输出结果</li>
+          <li>只能有一个“读取资料”、一个“输出结果”，至少一个“大模型”</li>
+          <li>条件分支的“满足”“不满足”两个出口都要连</li>
+          <li><strong>不能有回连</strong>：“流程存在循环，请删除回连后再运行。”</li>
+          <li>每个节点都要接进主流程；最多 16 个节点；可选“失败自动重试一次”</li>
+        </ul>
+      </div>
+      <div class="card">
+        <p class="label">任务委派：模型先定计划，程序照着做</p>
+        <ul class="dots">
+          <li>模型先生成 1–5 个步骤（撰写或复核，至少一个撰写）</li>
+          <li>你可以改还没做的步骤，也可以暂停、停止、续跑</li>
+          <li>程序按顺序一步步执行；可选失败自动重试一次</li>
+          <li><strong>模型不会看完第 2 步的结果再改第 3 步</strong>：“每一步都由模型选”的循环，Day 23 再亲手写</li>
+        </ul>
+      </div>
+    </div>
+    <p class="intro" style="margin-top:16px">下面 4 张流程图，在 Demo 的“流程编排”里能运行吗？不能的话，是哪条规则拦住了它？</p>
+    <div class="card">
+      <div class="sort" id="valSort"></div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="valCheck">检查</button></div>
+      <div class="feedback" id="valFeedback" aria-live="polite"></div>
+    </div>
+    <p class="note">规则来自 Demo 的 <code class="path">lib/ops/workflow-graph.ts</code>（validateGraph）和 <code class="path">lib/ops/interactions.ts</code>（任务计划）。</p>
+  </section>
+
+  <section id="s4">
+    <h2><span class="no">4</span>画你主项目的执行图</h2>
+    <p class="intro">每一步写清类型和下一步。条件分支要写两个出口；模型步骤和工具调用要写失败去哪；有循环就要写停止条件；会对外操作（改价、发消息、写入店铺）的步骤前面要有人工确认。可以从模板改起。</p>
+    <div class="card">
+      <div class="row"><button class="btn" id="tplWf">日报 Workflow 模板</button><button class="btn" id="tplAg">问答 Agent 模板</button><button class="btn" id="tplEmpty">只留开始和结束</button></div>
+      <p class="note">蓝框＝模型步骤，紫框＝工具调用，绿框＝程序步骤，橙框＝条件分支，红框＝人工确认；红色虚线＝失败去哪；从左边绕回去的线＝循环，从右边跳过去的线＝跳过中间几步。点方框，就能打开那一步来改。</p>
+      <div class="gwork">
+        <div class="svgwrap" id="myGraph"></div>
+        <div><div class="bl" id="steps" style="margin-top:12px"></div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="addStep">＋ 加一步</button></div></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <p class="label">自查</p>
+      <ul class="checklist" id="gChecks"></ul>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <p class="label">方案取舍</p>
+      <div class="row"><span class="small">整体是：</span><span class="seg" id="methodSeg"><button type="button" data-m="Workflow">Workflow</button><button type="button" data-m="Agent">Agent</button><button type="button" data-m="组合">组合</button></span></div>
+      <textarea id="reason" style="margin-top:8px" placeholder="为什么这样选？没选的那种，代价是什么？例：日报的步骤每天都一样，用 Workflow 好评测；只有“缺资料时怎么办”这一步要看情况，课后再想要不要放一个 Agent。"></textarea>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="dlGraph">下载图（SVG）</button><button class="btn" id="copyGraph">复制成表格</button></div>
+  </section>
+
+  <section id="s5">
+    <h2><span class="no">5</span>自测</h2>
+    <div class="quiz" id="quiz"></div>
+  </section>
+
+  <section id="s6">
+    <h2><span class="no">6</span>交作业：生成我的记录</h2>
+    <p class="intro">写两句：你的项目里，谁决定下一步？它在什么时候停？点“生成我的记录”，执行图的表格、自查结果和方案取舍会一起带上；SVG 图另外下载附上。</p>
+    <textarea id="conclusion" placeholder="例：外层是 Workflow，读资料、比较都由程序做；写草稿那一步交给模型。最担心的是“资料缺项”：现在只画了一条分支，没想到的情况会走默认路线。"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn primary" id="makeRecord">生成我的记录</button><button class="btn" id="copyRecord" disabled>复制记录</button></div>
+    <textarea id="record" class="hidden" readonly rows="12" aria-label="我的记录" style="margin-top:10px"></textarea>
+  </section>
+
+  <footer>
+    <p>资料：<a href="https://www.anthropic.com/engineering/building-effective-agents" target="_blank" rel="noopener noreferrer">Workflow 与 Agent 的区别（Anthropic）</a><a href="https://docs.langchain.com/oss/python/langgraph/workflows-agents" target="_blank" rel="noopener noreferrer">常见的 Workflow 与 Agent 模式（LangGraph 文档）</a><a href="../9.%20llm%20%26%20ai_product/amazon-ops-workbench/lib/ops/workflow-graph.ts">Demo：流程编排的校验规则</a></p>
+    <p>核对日期：2026-12-09。第 1、2 步的运行过程为教学示意；第 3 步对照 Day 09 工作台当前代码。</p>
+  </footer>
+</main>
+
+<script>
+const EMBED = {};
+/* ---------- 共用工具 ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = n => (n == null || Number.isNaN(n) ? "—" : Number(n).toLocaleString());
+const sec = t => (t == null ? "—" : t.toFixed(1));
+const chars = s => s.length.toLocaleString();
+function flash(btn, text) { const old = btn.textContent; btn.textContent = text; setTimeout(() => (btn.textContent = old), 1600); }
+async function copy(text, btn, box) {
+  try { await navigator.clipboard.writeText(text); flash(btn, "已复制"); }
+  catch (e) { if (box) { box.classList.remove("hidden"); box.focus(); if (box.select) box.select(); } flash(btn, "请手动复制"); }
+}
+const tableRows = id => [...$(id).tBodies[0].rows].map(r => "| " + [...r.cells].map(c => c.textContent).join(" | ") + " |");
+const mdTable = (head, rows) => rows.length ? `| ${head.join(" | ")} |\n|${" --- |".repeat(head.length)}\n` + rows.join("\n") : "（没有记录）";
+
+/* 自测题 */
+function renderQuiz(QUIZ) {
+  $("quiz").innerHTML = QUIZ.map((q, qi) => `<div class="q" data-q="${qi}"><p class="ask">${qi + 1}. ${q.ask}</p><div class="opts">${q.opts.map((o, oi) => `<button class="opt" data-o="${oi}">${"ABCD"[oi]}. ${o}</button>`).join("")}</div><p class="why">${q.why}</p></div>`).join("");
+  $("quiz").querySelectorAll(".q").forEach(div => div.addEventListener("click", e => {
+    const b = e.target.closest(".opt"); if (!b) return;
+    const q = QUIZ[+div.dataset.q];
+    div.querySelectorAll(".opt").forEach(x => x.classList.remove("right", "wrong"));
+    b.classList.add(+b.dataset.o === q.right ? "right" : "wrong");
+    div.querySelector(`.opt[data-o="${q.right}"]`).classList.add("right");
+    div.classList.add("done");
+  }));
+}
+const quizDone = () => $("quiz").querySelectorAll(".q.done").length;
+
+/* 分类练习：每一项点一个选项，点“检查”看对错 */
+function renderSort(boxId, items, choices, onCheck) {
+  const box = $(boxId);
+  box.innerHTML = items.map((it, i) => `<div class="item" data-i="${i}"><span>${it.text}</span><span class="seg">${choices.map((c, ci) => `<button type="button" data-c="${ci}">${c}</button>`).join("")}</span><p class="why">${it.why}</p></div>`).join("");
+  box.addEventListener("click", e => {
+    const b = e.target.closest(".seg button"); if (!b) return;
+    b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  });
+  return () => {
+    let right = 0, picked = 0;
+    box.querySelectorAll(".item").forEach(div => {
+      const on = div.querySelector(".seg .on"), want = items[+div.dataset.i].answer;
+      div.classList.remove("right", "wrong");
+      if (on) { picked++; const ok = +on.dataset.c === want; right += ok; div.classList.add(ok ? "right" : "wrong"); }
+    });
+    if (picked === items.length) box.classList.add("sort", "checked");
+    if (onCheck) onCheck(right, picked);
+    return { right, picked };
+  };
+}
+
+
+
+/* ---------- 1 同一个任务，两种做法 ---------- */
+const WHO = { program: ["program", "程序"], model: ["model", "模型"], tool: ["client", "工具"], user: ["user", "运营"] };
+const WF = [
+  { who: "program", t: "读取已核对的资料", d: "A-1、A-2、截图 A-1-I、A-X，一次全部读进来。", s: "“促销日历.pdf”不在流程的读取清单里：没有读。" },
+  { who: "program", t: "条件分支：有缺观察时间的记录吗？", d: "有（A-X）→ 走“有”那条线。" },
+  { who: "program", t: "把 A-X 列为待核对", d: "不参与比较。" },
+  { who: "model", t: "模型写日报草稿", d: "按固定的提示写四部分。" },
+  { who: "model", t: "模型复核", d: "查数字、来源编号、缺项。", s: "草稿里没有店铺活动：流程里没画这种情况。" },
+  { who: "user", t: "运营验收 → 结束" }
+];
+const AG = [
+  { who: "model", t: "第 1 轮：先读竞品 A 的记录", call: 'read_records(对象="A", 日期="9/10–9/11")' },
+  { who: "tool", t: "工具返回", d: "A-1、A-2、A-X；A-2 的券资格未知，A-X 缺观察时间。" },
+  { who: "model", t: "第 2 轮：9 月 10 日有没有券？去看那天的截图", call: 'read_screenshot("A-1-I")' },
+  { who: "tool", t: "工具返回", d: "A-1-I：页面未展示券。" },
+  { who: "model", t: "第 3 轮：资料够了，写草稿", d: "A-X 列为待核对；券的资格写进“还需核实什么”；说“完成”。" },
+  { who: "program", t: "停止检查", d: "模型说“完成”，第 3 轮，没到 6 轮上限。" },
+  { who: "user", t: "运营验收 → 结束" }
+];
+const AG_S = [
+  AG[0], AG[1],
+  { who: "model", t: "第 2 轮：资料清单里多了一份“促销日历.pdf”，先读它", call: 'read_file("促销日历.pdf")' },
+  { who: "tool", t: "工具返回", d: "9 月 11—15 日，店铺参加平台满减活动。" },
+  { who: "model", t: "第 3 轮：9 月 10 日有没有券？去看那天的截图", call: 'read_screenshot("A-1-I")' },
+  AG[3],
+  { who: "model", t: "第 4 轮：资料够了，写草稿", d: "……再把“9 月 11—15 日店铺参加平台满减”写进“为什么值得关注”，注明来源；说“完成”。" },
+  { who: "program", t: "停止检查", d: "模型说“完成”，第 4 轮，没到 6 轮上限。" },
+  AG[6]
+];
+let wfK = 0, wfSeenAll = false, surpriseSeen = false;
+const stepLi = (x, surprise) => `<li><span class="actor ${WHO[x.who][0]}">${WHO[x.who][1]}</span><b>${x.t}</b>${x.d ? `<div class="d">${x.d}</div>` : ""}${x.call ? `<code class="call">${esc(x.call)}</code>` : ""}${surprise && x.s ? `<div class="d" style="color:var(--red)">⚠ ${x.s}</div>` : ""}</li>`;
+function renderWf() {
+  const sp = $("surprise").checked, ag = sp ? AG_S : AG, max = Math.max(WF.length, ag.length);
+  $("wfList").innerHTML = WF.slice(0, wfK).map(x => stepLi(x, sp)).join("") + (wfK < WF.length ? '<li class="empty">……</li>' : "");
+  $("agList").innerHTML = ag.slice(0, wfK).map(x => stepLi(x, sp)).join("") + (wfK < ag.length ? '<li class="empty">……</li>' : "");
+  $("wfStep").disabled = wfK >= max;
+  const done = wfK >= max;
+  $("wfCmpWrap").classList.toggle("hidden", !done);
+  if (done) {
+    wfSeenAll = true; if (sp) surpriseSeen = true;
+    const rows = [
+      ["谁决定下一步", "程序：按画好的连线", "模型：看完结果再选"],
+      ["这次走了几步", "6 步，每次都一样", sp ? "9 步：多读了一份资料" : "7 步；资料不同，步数就不同"],
+      ["模型调用", "2 次", sp ? "4 次（另有 3 次工具调用）" : "3 次（另有 2 次工具调用）"],
+      ["遇到没想到的资料", "没画的情况就处理不了", "能自己决定去读"],
+      ["好不好评测", "好评测：路径固定，只评结果", "更难：还要评每一步选得对不对"],
+      ["事先必须定好", "每一个分支", "工具清单、轮数上限、停止条件"]
+    ];
+    $("wfCmp").innerHTML = rows.map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+  }
+}
+$("wfStep").onclick = () => { wfK++; renderWf(); };
+$("wfAll").onclick = () => { wfK = 99; renderWf(); };
+$("wfReset").onclick = () => { wfK = 0; renderWf(); };
+$("surprise").onchange = () => { wfK = 0; renderWf(); };
+renderWf();
+
+const PICK = [
+  { text: "每天 10 点，把跟踪表按固定格式整理成日报", answer: 0, why: "步骤每天都一样，能事先画全：Workflow 更稳、更省，也好评测。" },
+  { text: "运营问“竞品 B 最近为什么排名掉了”，要看情况决定查价格、评论还是库存", answer: 1, why: "下一步查什么，取决于上一步查到了什么：适合 Agent，但要限定能用的工具和轮数。" },
+  { text: "新资料上传后：检查格式 → 缺字段就提醒 → 通过了才分析", answer: 0, why: "分支都能事先写清楚，用条件分支就够了。" },
+  { text: "资料里经常冒出新类型的文件，要先判断该不该读、怎么读", answer: 1, why: "没法事先列全所有情况，让模型按结果选下一步更合适；读完仍要人确认。" }
+];
+let pickScore = "还没做";
+const checkPick = renderSort("pickSort", PICK, ["Workflow", "Agent"], (right, picked) => {
+  if (picked < PICK.length) { $("pickFeedback").innerHTML = `<div class="mid">还有 ${PICK.length - picked} 个没选。</div>`; return; }
+  pickScore = `${right} / ${PICK.length}`;
+  $("pickFeedback").innerHTML = `<div class="${right === PICK.length ? "ok" : "bad"}">答对 ${right} / ${PICK.length}。判断方法：下一步能不能事先画出来？</div>`;
+});
+$("pickCheck").onclick = checkPick;
+
+/* ---------- 2 读一张执行图 ---------- */
+const GN = {
+  start: { x: 16, y: 28, w: 72, h: 40, t: "开始", c: "#5b6978" },
+  model: { x: 140, y: 28, w: 120, h: 40, t: "模型决定", c: "#194da2" },
+  tool: { x: 140, y: 138, w: 120, h: 40, t: "执行工具", c: "#6b4fa0" },
+  check: { x: 320, y: 138, w: 130, h: 40, t: "到 6 轮了吗？", c: "#8a5a16" },
+  human: { x: 330, y: 28, w: 110, h: 40, t: "运营确认", c: "#a1332b" },
+  end: { x: 510, y: 28, w: 72, h: 40, t: "结束", c: "#5b6978" },
+  stop: { x: 496, y: 138, w: 168, h: 40, t: "停下，说明缺什么", c: "#a1332b" }
+};
+const GE = {
+  e1: { d: "M88,48 L138,48", x: 113, y: 40, t: "" },
+  e2: { d: "M180,68 L180,136", x: 186, y: 106, t: "调用工具", a: "start" },
+  e3: { d: "M260,158 L318,158", x: 289, y: 150, t: "结果" },
+  e4: { d: "M345,138 L247,70", x: 304, y: 100, t: "否：下一轮", a: "start" },
+  e5: { d: "M450,158 L494,158", x: 472, y: 150, t: "是" },
+  e6: { d: "M260,48 L328,48", x: 294, y: 40, t: "说“完成”" },
+  e7: { d: "M440,48 L508,48", x: 474, y: 40, t: "确认" },
+  e8: { d: "M140,162 C102,162 102,52 138,52", x: 98, y: 110, t: "失败", a: "end", fail: true },
+  e9: { d: "M560,138 L430,70", x: 503, y: 100, t: "交给运营看", a: "start" }
+};
+function graphSvg() {
+  let g = `<svg xmlns="http://www.w3.org/2000/svg" width="680" height="196" viewBox="0 0 680 196" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif" role="img" aria-label="Agent 执行图">
+<defs><marker id="gar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6978"/></marker></defs>`;
+  for (const [k, e] of Object.entries(GE)) g += `<g class="e${e.fail ? " fail" : ""}" data-k="${k}"><path d="${e.d}" marker-end="url(#gar)"/>${e.t ? `<text x="${e.x}" y="${e.y}" text-anchor="${e.a || "middle"}">${e.t}</text>` : ""}</g>`;
+  for (const [k, n] of Object.entries(GN)) g += `<g class="n" data-k="${k}"><rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="9" stroke="${n.c}"/><text x="${n.x + n.w / 2}" y="${n.y + 25}" text-anchor="middle" font-size="13" font-weight="600" fill="#182c42">${n.t}</text></g>`;
+  return g + "</svg>";
+}
+$("graph").innerHTML = graphSvg();
+const CONCEPTS = {
+  "节点": { n: Object.keys(GN), e: [], t: "图里的每一个方框：一步要做的事。" },
+  "连线": { n: [], e: Object.keys(GE), t: "从一步到下一步的箭头。线上写着什么情况走这一条。" },
+  "分支": { n: ["model", "check"], e: ["e2", "e6", "e4", "e5"], t: "一个节点有两条以上出去的线，按结果选一条走。“模型决定”由模型来选；“到 6 轮了吗？”由程序判断。" },
+  "循环": { n: ["model", "tool", "check"], e: ["e2", "e3", "e4"], t: "模型决定 → 执行工具 → 检查 → 回到模型决定。Agent 就是这样一轮一轮跑的。" },
+  "状态": { n: [], e: [], s: true, t: "跑到第几轮、已有几条消息、调了几次工具、还缺什么：每走一步都更新。保存了状态，中断后才能接着跑。" },
+  "停止条件": { n: ["check", "human"], e: ["e5", "e6"], t: "两种停法：模型说“完成”（正常结束），或到了 6 轮上限（程序强制停下并说明）。没有上限，循环可能一直跑。" },
+  "失败去向": { n: ["stop"], e: ["e8", "e9"], t: "工具失败时，错误交回模型，让它决定换个办法还是停下。每个可能失败的步骤，都要画出失败后去哪。" }
+};
+const conceptSeen = new Set();
+$("concepts").innerHTML = Object.keys(CONCEPTS).map(k => `<button type="button" data-k="${k}">${k}</button>`).join("");
+function clearMarks(cls) { document.querySelectorAll(`#graph .${cls}`).forEach(x => x.classList.remove(cls)); }
+$("concepts").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const c = CONCEPTS[b.dataset.k]; conceptSeen.add(b.dataset.k);
+  $("concepts").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  clearMarks("hl");
+  c.n.forEach(k => document.querySelector(`#graph .n[data-k="${k}"]`).classList.add("hl"));
+  c.e.forEach(k => document.querySelector(`#graph .e[data-k="${k}"]`).classList.add("hl"));
+  $("gState").classList.toggle("hl", !!c.s);
+  $("conceptBox").innerHTML = `<b>${b.dataset.k}：</b>${c.t}`;
+});
+
+const S0 = { round: 0, msgs: 2, tools: 0, todo: "—", st: "运行中" };
+const COMMON = [
+  { n: "start", t: "运营问：“竞品 A 9 月 11 日有什么变化？”", s: {} },
+  { e: "e1", n: "model", t: "第 1 轮：模型决定先读跟踪记录。", call: 'read_records(对象="A", 日期="9/10–9/11")', s: { round: 1, msgs: 3 } },
+  { e: "e2", n: "tool", t: "执行工具：返回 A-1、A-2。A-2 展示 2,000 日元券，资格未知。", s: { msgs: 4, tools: 1 } },
+  { e: "e3", n: "check", t: "程序检查：第 1 轮，没到 6 轮，继续。", s: {} },
+  { e: "e4", n: "model", t: "第 2 轮：9 月 10 日有没有券？去看那天的截图。", call: 'read_screenshot("A-1-I")', s: { round: 2, msgs: 5 } }
+];
+const FINISH = [
+  { e: "e6", n: "human", t: "运营读草稿，改了一句，确认。", s: { st: "等运营确认" } },
+  { e: "e7", n: "end", t: "结束：日报保存。", s: { st: "已结束" } }
+];
+const CASES = {
+  ok: [...COMMON,
+    { e: "e2", n: "tool", t: "执行工具：A-1-I 页面未展示券。", s: { msgs: 6, tools: 2 } },
+    { e: "e3", n: "check", t: "程序检查：第 2 轮，没到 6 轮，继续。", s: {} },
+    { e: "e4", n: "model", t: "第 3 轮：资料够了。写日报草稿，把券的资格写进“还需核实什么”，然后说“完成”。", s: { round: 3, msgs: 7, todo: "券的资格与期限" } },
+    ...FINISH],
+  fail: [...COMMON,
+    { e: "e2", n: "tool", t: "执行工具：读取截图超时，失败。", s: { msgs: 6, tools: 2 } },
+    { e: "e8", n: "model", t: "失败去向：错误交回模型。第 3 轮：截图读不到，不再重试；把“9 月 10 日有没有券”也写进待核实，写草稿，说“完成”。", s: { round: 3, msgs: 7, todo: "9 月 10 日有没有券；券的资格与期限" } },
+    ...FINISH],
+  loop: [...COMMON,
+    { e: "e2", n: "tool", t: "执行工具：A-1-I 页面未展示券。", s: { msgs: 6, tools: 2 } },
+    { e: "e3", n: "check", t: "程序检查：第 2 轮，没到 6 轮，继续。", s: {} },
+    { e: "e4", n: "model", t: "第 3—6 轮：模型还想再看 9 月 9 日、8 日、7 日……的截图，每轮都调一次工具。", call: 'read_screenshot("A-0909-I") …', s: { round: 6, msgs: 13, tools: 5 } },
+    { e: "e2", n: "tool", t: "执行工具：第 6 次读截图，还是看不到券的规则。", s: { msgs: 14, tools: 6 } },
+    { e: "e3", n: "check", t: "程序检查：已经第 6 轮，到上限了。", s: {} },
+    { e: "e5", n: "stop", t: "停下：写明已读 6 次资料，券的资格仍然不知道；附上已经确认的发现。", s: { st: "已停下", todo: "券的资格与期限（读了 6 次仍不知道）" } },
+    { e: "e9", n: "human", t: "运营看到说明，决定先去问清券的规则。", s: { st: "等运营确认" } },
+    { e: "e7", n: "end", t: "结束：带着说明交付。", s: { st: "已结束" } }]
+};
+const CASE_NAME = { ok: "正常", fail: "第 2 次工具失败", loop: "模型停不下来" };
+let gCase = "ok", gK = -1;
+const gDone = new Set();
+function renderG() {
+  clearMarks("cur");
+  const steps = CASES[gCase], s = Object.assign({}, S0);
+  for (let i = 0; i <= gK && i < steps.length; i++) Object.assign(s, steps[i].s);
+  if (gK >= 0) {
+    const st = steps[gK];
+    document.querySelector(`#graph .n[data-k="${st.n}"]`).classList.add("cur");
+    if (st.e) document.querySelector(`#graph .e[data-k="${st.e}"]`).classList.add("cur");
+    $("gText").innerHTML = `<b>第 ${gK + 1} 步 / ${steps.length}</b>　${st.t}${st.call ? `<code class="call">${esc(st.call)}</code>` : ""}`;
+  } else $("gText").textContent = "点“走一步”开始。";
+  if (gK === steps.length - 1) gDone.add(CASE_NAME[gCase]);
+  $("gState").tBodies[0].innerHTML = [["第几轮", s.round], ["消息条数", s.msgs], ["工具调用", `${s.tools} 次`], ["还需核实", s.todo], ["状态", s.st]].map(r => `<tr><th>${r[0]}</th><td>${r[1]}</td></tr>`).join("");
+  $("gStep").disabled = gK >= steps.length - 1;
+}
+$("gStep").onclick = () => { gK++; renderG(); };
+$("gReset").onclick = () => { gK = -1; renderG(); };
+$("caseSeg").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  $("caseSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  gCase = b.dataset.c; gK = -1; renderG();
+});
+renderG();
+
+let limitResult = "还没做";
+$("limitOpts").addEventListener("click", e => {
+  const b = e.target.closest(".opt"); if (!b) return;
+  $("limitOpts").querySelectorAll(".opt").forEach(x => x.classList.remove("right", "wrong"));
+  const ok = b.dataset.o === "1";
+  b.classList.add(ok ? "right" : "wrong");
+  if (limitResult === "还没做") limitResult = ok ? "答对" : "答错";
+  $("limitFeedback").innerHTML = ok
+    ? '<div class="ok">对。模型不一定会自己说“完成”。轮数上限是程序给的保险：到了就停下，说明缺什么，交给人。</div>'
+    : `<div class="bad">${b.dataset.o === "0" ? "不一定。上面“模型停不下来”那种情况，它每一轮都觉得还差一点。" : "工具还能用，只是没有人管什么时候停。"}</div>`;
+});
+
+/* ---------- 3 Demo 里的两种 ---------- */
+const VAL = [
+  { text: "读取资料 → 大模型 → 条件分支｜满足 → 输出结果；不满足 → 回到“大模型”", answer: 1, why: "Demo 的流程编排不允许回连：“流程存在循环，请删除回连后再运行。”想“不满足就重写”，只能用“失败自动重试一次”，或者再加一个大模型节点。" },
+  { text: "读取资料 → 条件分支｜满足 → 大模型 → 输出结果；不满足 → 输出结果", answer: 0, why: "两个出口都连了，没有回连，每个节点都在主流程上：能运行。" },
+  { text: "读取资料 → 大模型 → 输出结果；另有一个“内容复核”没有连线", answer: 2, why: "“有节点未接入主流程，请连接或删除。”" },
+  { text: "读取资料 → 大模型 → 条件分支｜满足 → 输出结果；不满足 →（没连）", answer: 3, why: "“……的满足、不满足两个出口都需要连接。”" }
+];
+let valScore = "还没做";
+const checkVal = renderSort("valSort", VAL, ["能运行", "有回连", "有节点没接上", "出口没接全"], (right, picked) => {
+  if (picked < VAL.length) { $("valFeedback").innerHTML = `<div class="mid">还有 ${VAL.length - picked} 张没选。</div>`; return; }
+  valScore = `${right} / ${VAL.length}`;
+  $("valFeedback").innerHTML = `<div class="${right === VAL.length ? "ok" : "bad"}">答对 ${right} / ${VAL.length}。Demo 的流程编排是一张没有回连的图，所以它是 Workflow：一定能走到结束。</div>`;
+});
+$("valCheck").onclick = checkVal;
+
+/* ---------- 4 画你的执行图 ---------- */
+const TYPES = ["开始", "程序步骤", "模型步骤", "工具调用", "条件分支", "人工确认", "结束"];
+const TCOLOR = { "开始": "#5b6978", "结束": "#5b6978", "程序步骤": "#1f6b45", "模型步骤": "#194da2", "工具调用": "#6b4fa0", "条件分支": "#8a5a16", "人工确认": "#a1332b" };
+let SID = 0;
+const mk = o => Object.assign({ id: "s" + (++SID), name: "", type: "程序步骤", next: "", alt: "", fail: "", cond: "", stop: "", ext: false }, o);
+const TPL = {
+  wf: () => [
+    { id: "a", name: "运营点“生成日报”", type: "开始", next: "b" },
+    { id: "b", name: "读取已核对的记录", type: "程序步骤", next: "c" },
+    { id: "c", name: "有缺观察时间的记录吗？", type: "条件分支", cond: "有记录缺观察时间", next: "d", alt: "e" },
+    { id: "d", name: "列为待核对，不参与比较", type: "程序步骤", next: "e" },
+    { id: "e", name: "模型写日报草稿", type: "模型步骤", next: "f", fail: "i" },
+    { id: "f", name: "模型复核数字和来源", type: "模型步骤", next: "g", fail: "i" },
+    { id: "g", name: "运营验收", type: "人工确认", next: "h" },
+    { id: "h", name: "保存日报", type: "结束" },
+    { id: "i", name: "失败：提示重试", type: "结束" }
+  ].map(mk),
+  ag: () => [
+    { id: "a", name: "运营提问", type: "开始", next: "b" },
+    { id: "b", name: "模型决定下一步", type: "模型步骤", next: "c", fail: "h", stop: "模型说“完成”，或到 6 轮" },
+    { id: "c", name: "模型要调用工具吗？", type: "条件分支", cond: "模型选了一个工具", next: "d", alt: "f" },
+    { id: "d", name: "执行工具：读记录、读截图", type: "工具调用", next: "e", fail: "b" },
+    { id: "e", name: "到 6 轮了吗？", type: "条件分支", cond: "已经第 6 轮", next: "g", alt: "b" },
+    { id: "f", name: "运营确认", type: "人工确认", next: "i" },
+    { id: "g", name: "停下，说明缺什么", type: "程序步骤", next: "f" },
+    { id: "i", name: "交付", type: "结束" },
+    { id: "h", name: "失败：说明原因", type: "结束" }
+  ].map(mk),
+  empty: () => [{ id: "a", name: "开始", type: "开始", next: "z" }, { id: "z", name: "结束", type: "结束" }].map(mk)
+};
+let G = TPL.wf(), GOPEN = -1;
+const byId = id => G.find(s => s.id === id);
+const label = id => { const i = G.findIndex(s => s.id === id); return i < 0 ? "（未设置）" : `${i + 1}. ${G[i].name || "（未命名）"}`; };
+const hasFail = s => s.type === "模型步骤" || s.type === "工具调用";
+function gEdges() {
+  const out = [];
+  G.forEach(s => {
+    if (s.type === "结束") return;
+    if (s.next && byId(s.next)) out.push({ from: s.id, to: s.next, kind: s.type === "条件分支" ? "yes" : "next" });
+    if (s.type === "条件分支" && s.alt && byId(s.alt)) out.push({ from: s.id, to: s.alt, kind: "no" });
+    if (hasFail(s) && s.fail && byId(s.fail)) out.push({ from: s.id, to: s.fail, kind: "fail" });
+  });
+  return out;
+}
+function sccs(adj) {
+  let idx = 0; const st = [], on = new Set(), index = {}, low = {}, out = [];
+  function go(v) {
+    index[v] = low[v] = idx++; st.push(v); on.add(v);
+    for (const w of adj[v]) {
+      if (index[w] === undefined) { go(w); low[v] = Math.min(low[v], low[w]); }
+      else if (on.has(w)) low[v] = Math.min(low[v], index[w]);
+    }
+    if (low[v] === index[v]) { const c = []; let w; do { w = st.pop(); on.delete(w); c.push(w); } while (w !== v); out.push(c); }
+  }
+  Object.keys(adj).forEach(v => { if (index[v] === undefined) go(v); });
+  return out;
+}
+function walk(from, adj, stopAt) {
+  const seen = new Set(), st = [...from];
+  while (st.length) { const v = st.pop(); if (seen.has(v)) continue; seen.add(v); if (stopAt && stopAt(v)) continue; adj[v].forEach(w => st.push(w)); }
+  return seen;
+}
+function gChecks() {
+  const E = gEdges(), adj = {}, radj = {};
+  G.forEach(s => { adj[s.id] = []; radj[s.id] = []; });
+  E.forEach(e => { adj[e.from].push(e.to); radj[e.to].push(e.from); });
+  const starts = G.filter(s => s.type === "开始"), ends = G.filter(s => s.type === "结束");
+  const names = list => list.map(s => label(s.id)).join("、");
+  const res = [];
+  res.push(["只有一个“开始”", starts.length === 1, starts.length ? `现在有 ${starts.length} 个` : "还没有"]);
+  res.push(["至少一个“结束”", ends.length >= 1, ""]);
+  const noNext = G.filter(s => s.type !== "结束" && (!byId(s.next) || (s.type === "条件分支" && !byId(s.alt))));
+  res.push(["除了“结束”，每一步都有下一步；条件分支两个出口都连了", !noNext.length, names(noNext)]);
+  const noFail = G.filter(s => hasFail(s) && !byId(s.fail));
+  res.push(["模型步骤、工具调用都写了失败去哪", !noFail.length, names(noFail)]);
+  const reach = starts.length ? walk([starts[0].id], adj) : new Set();
+  const unreach = G.filter(s => !reach.has(s.id));
+  res.push(["从“开始”能走到每一步", starts.length === 1 && !unreach.length, names(unreach)]);
+  const toEnd = walk(ends.map(s => s.id), radj);
+  const stuck = G.filter(s => reach.has(s.id) && !toEnd.has(s.id));
+  res.push(["每一步都走得到某个“结束”", ends.length > 0 && !stuck.length, names(stuck)]);
+  const loops = sccs(adj).filter(c => c.length > 1 || adj[c[0]].includes(c[0]));
+  const bad = loops.filter(c => !c.some(id => byId(id).stop.trim()));
+  res.push([`每个循环都写了停止条件${loops.length ? `（有 ${loops.length} 个循环）` : "（没有循环）"}`, !bad.length, bad.map(c => c.map(label).join(" → ")).join("；")]);
+  const ext = G.filter(s => s.type === "工具调用" && s.ext);
+  const free = starts.length ? walk([starts[0].id], adj, v => byId(v).type === "人工确认") : new Set();
+  const unsafe = ext.filter(s => free.has(s.id));
+  res.push([`对外操作之前都有人工确认${ext.length ? "" : "（没有对外操作）"}`, !unsafe.length, names(unsafe)]);
+  return res;
+}
+function gLayout() {
+  const E = gEdges(), state = {}, order = [], back = new Set();
+  const start = G.find(s => s.type === "开始");
+  function dfs(v) { state[v] = 1; order.push(v); E.filter(e => e.from === v).forEach(e => { if (state[e.to] === 1) back.add(e); else if (!state[e.to]) dfs(e.to); }); state[v] = 2; }
+  if (start) dfs(start.id);
+  G.forEach(s => { if (!state[s.id]) dfs(s.id); });
+  const layer = {}; order.forEach(v => (layer[v] = 0));
+  for (let k = 0; k < G.length; k++) E.forEach(e => { if (!back.has(e) && e.kind !== "fail" && layer[e.to] < layer[e.from] + 1) layer[e.to] = layer[e.from] + 1; });
+  const adj = Object.fromEntries(G.map(s => [s.id, E.filter(e => e.from === s.id).map(e => e.to)]));
+  const reach = start ? walk([start.id], adj) : new Set();
+  // 只被“失败”指到的步骤、走不到的步骤，放到最下面一行
+  const bottom = new Set(G.filter(s => { const inc = E.filter(e => e.to === s.id); return !reach.has(s.id) || (inc.length && inc.every(e => e.kind === "fail")); }).map(s => s.id));
+  const maxMain = Math.max(0, ...G.filter(s => !bottom.has(s.id)).map(s => layer[s.id]));
+  bottom.forEach(id => (layer[id] = maxMain + 1));
+  const cols = {}, row = {};
+  order.forEach(v => { (cols[layer[v]] = cols[layer[v]] || []).push(v); row[v] = cols[layer[v]].length - 1; });
+  return { E, back, layer, row, reach };
+}
+function myGraphSvg() {
+  const L = gLayout(), NW = 150, NH = 44, CX = 172, RY = 72;
+  const main = L.E.filter(e => e.kind !== "fail");
+  const backs = main.filter(e => L.back.has(e) || L.layer[e.to] <= L.layer[e.from]);
+  const skips = main.filter(e => !backs.includes(e) && L.layer[e.to] - L.layer[e.from] > 1);
+  const maxL = Math.max(0, ...Object.values(L.layer)), maxR = Math.max(0, ...Object.values(L.row));
+  const left = 18 + backs.length * 14 + (backs.some(e => e.kind !== "next") ? 38 : 0), rightBase = left + maxR * CX + NW + 14;
+  const P = id => ({ x: left + L.row[id] * CX, y: 16 + L.layer[id] * RY });
+  const W = Math.max(rightBase + skips.length * 14, left + maxR * CX + NW + 58) + 8, H = 16 + (maxL + 1) * RY;
+  let g = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif" role="img" aria-label="我的执行图">
+<defs><marker id="mar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5b6978"/></marker></defs><rect width="${W}" height="${H}" fill="#ffffff"/>`;
+  const lbl = (x, y, t, a = "middle", c = "#5b6978") => t ? `<text x="${x}" y="${y}" text-anchor="${a}" font-size="11" fill="${c}" paint-order="stroke" stroke="#ffffff" stroke-width="4">${t}</text>` : "";
+  const kindText = e => ({ yes: "满足", no: "不满足" }[e.kind] || "");
+  main.forEach(e => {
+    const a = P(e.from), b = P(e.to);
+    let d, lb = "";
+    if (backs.includes(e)) {
+      const lx = left - 10 - backs.indexOf(e) * 14, ay = a.y + NH / 2 + 6, by = b.y + NH / 2 + 6;
+      d = `M${a.x},${ay} L${lx},${ay} L${lx},${by} L${b.x - 2},${by}`;
+      lb = lbl(lx - 3, ay - 4, kindText(e), "end");
+    } else if (skips.includes(e)) {
+      const lx = rightBase + skips.indexOf(e) * 14, ay = a.y + NH / 2, by = b.y + NH / 2;
+      d = `M${a.x + NW},${ay} L${lx},${ay} L${lx},${by} L${b.x + NW + 2},${by}`;
+      lb = lbl(a.x + NW + 4, ay - 5, kindText(e), "start");
+    } else {
+      const off = e.kind === "yes" ? -14 : e.kind === "no" ? 14 : 0;
+      const ux = a.x + NW / 2 + off, uy = a.y + NH, vx = b.x + NW / 2, vy = b.y, my = uy + (vy - uy) / 2;
+      d = ux === vx ? `M${ux},${uy} L${vx},${vy - 2}` : `M${ux},${uy} L${ux},${my} L${vx},${my} L${vx},${vy - 2}`;
+      lb = lbl(ux + (off < 0 ? -4 : 4), uy + 12, kindText(e), off < 0 ? "end" : "start");
+    }
+    g += `<path d="${d}" stroke="#5b6978" stroke-width="1.6" fill="none" marker-end="url(#mar)"/>` + lb;
+  });
+  G.forEach((s, i) => {
+    const p = P(s.id), c = TCOLOR[s.type], lost = !L.reach.has(s.id), round = s.type === "开始" || s.type === "结束";
+    g += `<g data-id="${s.id}" style="cursor:pointer"><title>${esc(`${i + 1}. ${s.name}｜${s.type}${s.cond ? "｜条件：" + s.cond : ""}${s.stop ? "｜停止条件：" + s.stop : ""}`)}</title>
+<rect x="${p.x}" y="${p.y}" width="${NW}" height="${NH}" rx="${round ? 22 : 8}" fill="${round ? "#f3f6fa" : "#ffffff"}" stroke="${lost ? "#a1332b" : c}" stroke-width="2"${lost ? ' stroke-dasharray="4 3"' : ""}/>
+<text x="${p.x + 10}" y="${p.y + 19}" font-size="12" font-weight="600" fill="#182c42">${i + 1}. ${esc(clip(s.name || "（未命名）", 10))}</text>
+<text x="${p.x + 10}" y="${p.y + 35}" font-size="10.5" fill="${lost ? "#a1332b" : c}">${lost ? "走不到这一步" : s.type + (s.ext ? "·对外操作" : "") + (s.stop.trim() ? "·有停止条件" : "")}</text></g>`;
+    const f = hasFail(s) && byId(s.fail);
+    if (f) g += `<path d="M${p.x + NW - 16},${p.y + NH} L${p.x + NW - 16},${p.y + NH + 12}" stroke="#a1332b" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#mar)"/>` + lbl(p.x + NW - 9, p.y + NH + 14, `失败→${G.indexOf(f) + 1}`, "start", "#a1332b");
+  });
+  return g + "</svg>";
+}
+const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
+function stepOpts(self, v) { return `<option value="">（未设置）</option>` + G.filter(s => s.id !== self).map(s => `<option value="${s.id}"${s.id === v ? " selected" : ""}>${esc(label(s.id))}</option>`).join(""); }
+const stepSum = s => `${esc(s.name || "（未命名）")} <small>｜${s.type}${s.type !== "结束" ? `｜下一步 ${esc(byId(s.next) ? label(s.next).split(".")[0] : "未设")}` : ""}</small>`;
+function renderSteps() {
+  $("steps").innerHTML = G.map((s, i) => `<details class="bitem" data-id="${s.id}"${i === GOPEN ? " open" : ""}>
+    <summary class="bhead"><b class="no">${i + 1}</b><span class="sum">${stepSum(s)}</span><span class="sp"></span><button type="button" class="mini" data-act="del"${G.length > 1 ? "" : " disabled"}>删除</button></summary>
+    <div class="bgrid">
+      <label>这一步<input data-f="name" value="${esc(s.name)}" placeholder="例：模型写日报草稿"></label>
+      <label>类型<select data-f="type">${TYPES.map(t => `<option${t === s.type ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+      ${s.type === "结束" ? "<span></span>" : `<label>${s.type === "条件分支" ? "满足时去" : "下一步"}<select data-f="next">${stepOpts(s.id, s.next)}</select></label>`}
+      ${s.type === "条件分支" ? `<label class="w2">条件（什么情况算满足）<input data-f="cond" value="${esc(s.cond)}" placeholder="例：有记录缺观察时间"></label><label>不满足时去<select data-f="alt">${stepOpts(s.id, s.alt)}</select></label>` : ""}
+      ${hasFail(s) ? `<label>失败去哪<select data-f="fail">${stepOpts(s.id, s.fail)}</select></label>` : ""}
+      ${s.type !== "开始" && s.type !== "结束" ? `<label class="${hasFail(s) ? "w2" : "w3"}">停止条件（在循环里才需要）<input data-f="stop" value="${esc(s.stop)}" placeholder="例：模型说“完成”，或到 6 轮"></label>` : ""}
+      ${s.type === "工具调用" ? `<label class="cb w3"><input type="checkbox" data-f="ext"${s.ext ? " checked" : ""}>这一步会对外操作（改价、发消息、写入店铺）</label>` : ""}
+    </div></details>`).join("");
+  renderMyGraph();
+}
+function renderMyGraph() {
+  $("myGraph").innerHTML = myGraphSvg();
+  $("gChecks").innerHTML = gChecks().map(([t, ok, why]) => `<li class="${ok ? "pass" : "fail"}">${t}${!ok && why ? `：${esc(why)}` : ""}</li>`).join("");
+}
+function editStep(e) {
+  const f = e.target.dataset.f, item = e.target.closest(".bitem"); if (!f || !item) return;
+  const s = byId(item.dataset.id);
+  s[f] = f === "ext" ? e.target.checked : e.target.value;
+  if (f === "type") { GOPEN = G.indexOf(s); renderSteps(); return; }
+  if (f === "name") document.querySelectorAll(`#steps option[value="${s.id}"]`).forEach(o => (o.textContent = label(s.id)));
+  item.querySelector(".sum").innerHTML = stepSum(s);
+  renderMyGraph();
+}
+$("steps").addEventListener("input", editStep);
+$("steps").addEventListener("change", e => { if (e.target.dataset.f !== "name") editStep(e); });
+$("steps").addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  e.preventDefault();
+  const id = b.closest(".bitem").dataset.id;
+  G = G.filter(s => s.id !== id);
+  G.forEach(s => ["next", "alt", "fail"].forEach(k => { if (s[k] === id) s[k] = ""; }));
+  GOPEN = -1; renderSteps();
+});
+$("addStep").onclick = () => {
+  const ends = G.filter(s => s.type === "结束"), at = ends.length ? G.indexOf(ends[0]) : G.length;
+  G.splice(at, 0, mk({ name: "", type: "程序步骤" }));
+  GOPEN = at; renderSteps();
+};
+$("tplWf").onclick = () => { G = TPL.wf(); GOPEN = -1; renderSteps(); };
+$("tplAg").onclick = () => { G = TPL.ag(); GOPEN = -1; renderSteps(); };
+$("tplEmpty").onclick = () => { G = TPL.empty(); GOPEN = -1; renderSteps(); };
+$("myGraph").addEventListener("click", e => {
+  const n = e.target.closest("[data-id]"); if (!n) return;
+  const d = document.querySelector(`#steps .bitem[data-id="${n.getAttribute("data-id")}"]`);
+  document.querySelectorAll("#steps .bitem").forEach(x => (x.open = x === d));
+  d.scrollIntoView({ block: "nearest", behavior: "smooth" });
+});
+renderSteps();
+let method = "";
+$("methodSeg").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  $("methodSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  method = b.dataset.m;
+});
+const graphTable = () => mdTable(["#", "步骤", "类型", "下一步（满足时）", "不满足时", "失败去哪", "停止条件", "对外操作"],
+  G.map((s, i) => `| ${i + 1} | ${[s.name || "（未命名）", s.type + (s.cond ? `（${s.cond}）` : ""), s.type === "结束" ? "—" : label(s.next), s.type === "条件分支" ? label(s.alt) : "—", hasFail(s) ? label(s.fail) : "—", s.stop || "—", s.ext ? "是" : "—"].map(x => String(x).replace(/\|/g, "／")).join(" | ")} |`));
+$("copyGraph").onclick = e => copy(graphTable(), e.target, null);
+$("dlGraph").onclick = () => {
+  const blob = new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n' + myGraphSvg()], { type: "image/svg+xml" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "主项目执行图.svg";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+
+/* ---------- 5 自测 ---------- */
+const QUIZ = [
+  { ask: "Workflow 和 Agent 最根本的区别是什么？", opts: ["用没用大模型", "下一步由谁决定：程序按画好的路线走，还是模型看完结果再选", "步骤多还是少"], right: 1, why: "两种都可以调用大模型。区别在控制权：路线是事先画好的，还是模型在运行中选的。" },
+  { ask: "要放心让一个 Agent 跑，事先一定要定好什么？", opts: ["工具越多越好", "能用哪些工具、最多跑几轮、什么时候停、失败了去哪", "换一个更大的模型"], right: 1, why: "这些是程序给 Agent 划的边界；没有它们，费用、时间和风险都没有上限。" },
+  { ask: "Day 09 工作台的“流程编排”为什么不允许回连？", opts: ["画图工具做不到", "没有回连，路径就是固定的、一定能走到结束：好预测，也好评测", "回连会让模型变笨"], right: 1, why: "这是一个产品取舍：流程编排面向运营，要的是稳定和可预期。需要“看结果再决定”的部分，交给任务委派或者以后的 Agent。" },
+  { ask: "你的执行图里有一步“自动给自家商品降价”，至少要加什么？", opts: ["什么都不用加", "在它前面加人工确认，并写清失败去哪", "把它改成模型步骤"], right: 1, why: "会对外产生影响、改不回来的动作，必须先经运营确认；失败时也要有明确的去处。" }
+];
+renderQuiz(QUIZ);
+
+/* ---------- 6 生成记录 ---------- */
+$("makeRecord").onclick = () => {
+  const checks = gChecks();
+  $("record").value = [
+    "# Day 16 自学记录", "",
+    `- 第 1 步：两种做法${wfSeenAll ? "看完了" : "没看完"}${surpriseSeen ? "，也看了“多一份资料”的情况" : ""}；选 Workflow 还是 Agent：答对 ${pickScore}`,
+    `- 第 2 步：点过的概念：${[...conceptSeen].join("、") || "（没点）"}；走完的情况：${[...gDone].join("、") || "（没走完）"}；去掉轮数上限会怎样：${limitResult}`,
+    `- 第 3 步：Demo 流程编排的校验：答对 ${valScore}`, "",
+    `## 第 4 步：主项目执行图（${G.length} 步，SVG 另附）`, "",
+    graphTable(), "",
+    `自查：通过 ${checks.filter(c => c[1]).length} / ${checks.length}` + (checks.some(c => !c[1]) ? `；没通过：${checks.filter(c => !c[1]).map(c => c[0] + (c[2] ? `（${c[2]}）` : "")).join("；")}` : ""), "",
+    `整体方案：${method || "（没选）"}`, `选择理由：${$("reason").value.trim() || "（未填写）"}`, "",
+    "## 我的结论", $("conclusion").value.trim() || "（未填写）", "",
+    `自测完成 ${quizDone()} / ${QUIZ.length} 题。`
+  ].join("\n");
+  $("record").classList.remove("hidden");
+  $("copyRecord").disabled = false;
+};
+$("copyRecord").onclick = e => copy($("record").value, e.target, $("record"));
+</script>
+</body>
+</html>

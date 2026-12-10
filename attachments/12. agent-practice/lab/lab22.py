@@ -197,6 +197,10 @@ def mock_call(cfg, body):
     reasoning = random.randint(600, 1400) if thinking else 0
     answer = ("【模拟输出，不代表真实模型】\n## 发现了什么\n- 竞品 A 两期标价均为 11,800 日元〔A-1、A-2〕。"
               "\n## 为什么值得关注\n- ……\n## 还需核实什么\n- ……\n## 可以考虑什么方向\n- ……")
+    if "下一步动作" in text and '"动作"' in text:  # Day 17：只要一个动作的 JSON
+        act = random.choice(["重读已有材料", "询问运营", "停止并说明", "继续写日报"])
+        answer = json.dumps({"动作": act, "依据": "【模拟输出，不代表真实模型】随机选的动作，只用来熟悉流程。",
+                             "要问的问题": "【模拟】这张券对所有买家都适用吗？" if act == "询问运营" else ""}, ensure_ascii=False)
     answer = answer if body["max_tokens"] > 50 else "收到"
     completion = min(body["max_tokens"], _est_tokens(answer)) + reasoning
     elapsed = 0.3 + 0.0004 * (prompt - hit) + 0.012 * completion + random.uniform(0, 0.15)
@@ -403,7 +407,7 @@ SERVE_TYPES = {".html": "text/html; charset=utf-8", ".md": "text/plain; charset=
                ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml"}
 PAGE_CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; "
             "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
-NOT_FOUND = "这个本地小助手只提供 Agent 实践周的课件和 lab 文件夹里的文件。课程首页请直接在文件夹里打开 index.html。"
+NOT_FOUND = "这个本地小助手只提供这一课所在文件夹里的课件和资料。课程首页请直接在文件夹里打开 index.html。"
 
 
 def web_body(raw):
@@ -553,10 +557,11 @@ def make_handler(lab):
             if path == "/favicon.ico":  # 浏览器会自动要图标，这里没有
                 return self.reply(204, b"", "image/x-icon")
             rel = lab["page_file"] if path == "/" else path.lstrip("/")
-            full = os.path.realpath(os.path.join(PAGE_DIR, rel))
+            root = lab["root"]
+            full = os.path.realpath(os.path.join(root, rel))
             ext = os.path.splitext(full)[1].lower()
             if (any(part.startswith(".") for part in rel.split("/")) or ext not in SERVE_TYPES
-                    or not full.startswith(PAGE_DIR + os.sep) or not os.path.isfile(full)):
+                    or not full.startswith(root + os.sep) or not os.path.isfile(full)):
                 return self.reply(404, NOT_FOUND.encode("utf-8"), "text/plain; charset=utf-8")
             with open(full, "rb") as f:
                 data = f.read()
@@ -643,6 +648,36 @@ def make_handler(lab):
     return Handler
 
 
+def page_dirs():
+    """先找本文件夹（第四周），再找课程仓库 attachments 下的其他课件文件夹（比如第三周）。
+    lab 被单独挪到别处时，只找本文件夹，不去翻无关的目录。"""
+    parent = os.path.dirname(PAGE_DIR)
+    if os.path.basename(parent) != "attachments":
+        return [PAGE_DIR]
+    others = sorted(os.path.join(parent, d) for d in os.listdir(parent)
+                    if not d.startswith(".") and os.path.isdir(os.path.join(parent, d)))
+    return [PAGE_DIR] + [d for d in map(os.path.realpath, others) if d != PAGE_DIR and d.startswith(parent + os.sep)]
+
+
+def find_page(day):
+    for d in page_dirs():
+        pages = sorted(f for f in os.listdir(d) if f.startswith(f"Day{day:02d}-") and f.endswith(".html"))
+        if pages:
+            return d, pages[0]
+    return None, None
+
+
+def available_days():
+    days = set()
+    for d in page_dirs():
+        for f in os.listdir(d):
+            if f.startswith("Day") and f.endswith(".html") and f[3:5].isdigit():
+                with open(os.path.join(d, f), "rb") as fh:
+                    if LAB_SLOT in fh.read():
+                        days.add(f[3:5].lstrip("0"))
+    return sorted(days, key=int)
+
+
 def run_web(a):
     """启动本地小助手，并用浏览器打开 Day 22 课件。"""
     import webbrowser
@@ -654,12 +689,16 @@ def run_web(a):
         models[provider] = a.model
     if a.url:
         urls[provider] = a.url
-    pages = sorted(f for f in os.listdir(PAGE_DIR) if f.startswith(f"Day{a.day:02d}-") and f.endswith(".html"))
-    if not pages:
-        have = "、".join(f[3:5] for f in sorted(os.listdir(PAGE_DIR)) if f.startswith("Day") and f.endswith(".html"))
-        sys.exit(f"没找到 Day {a.day} 的课件。这个文件夹里有：Day {have}。请保持 lab 文件夹和课件在同一个上级文件夹里。")
+    root, page = find_page(a.day)
+    if not page:
+        sys.exit(f"没找到 Day {a.day} 的课件。能在页面里真实运行的有：Day {'、'.join(available_days())}。"
+                 "请保持课程仓库的文件夹结构不变（lab 在 attachments/12. agent-practice/ 里）。")
+    with open(os.path.join(root, page), "rb") as f:
+        if LAB_SLOT not in f.read():
+            sys.exit(f"Day {a.day} 的课件不需要小助手：直接用浏览器打开 {os.path.join(root, page)} 就行。"
+                     f"需要小助手的有：Day {'、'.join(available_days())}。")
     lab = {"token": secrets.token_urlsafe(24), "mock": a.mock, "env_keys": env_keys, "urls": urls,
-           "count": itertools.count(1), "page_file": pages[0], "day": a.day}
+           "count": itertools.count(1), "page_file": page, "root": root, "day": a.day}
     server = None
     for port in ([a.port] if a.port else range(8022, 8032)):
         try:

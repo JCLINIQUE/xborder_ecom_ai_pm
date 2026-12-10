@@ -468,43 +468,95 @@
               <th scope="row"><span class="day-number">Day 15</span></th>
               <td><span class="day-label">教学安排</span><strong class="lesson-topic">技术架构①：一次请求经过哪里</strong>承接 Day 05 的前后端与 PE 基础、Day 09 的上下文获取，老师沿 Demo 的一次实际请求解释界面、应用服务、模型与校验怎样衔接，区分搭建产品的指令与运行时 Prompt、上下文。只围绕“模型如何拿到资料”对照直接提供资料与检索／RAG；学员画出当前项目的请求和数据流。课后补齐这张图。</td>
               <td><span class="day-label">目标</span>能沿一次请求说清资料从哪来、交给模型什么、结果如何返回。</td>
-              <td><span class="day-label">产出</span>当前请求与数据流图，注明实际实现、资料来源和待确认项。</td>
+              <td><span class="day-label">产出</span>当前请求与数据流图，注明实际实现、资料来源和待确认项。
+                <div class="day-attachments" id="day15-materials">
+                  <strong>自学课件</strong>
+                  <ul>
+                    <li><a href="attachments/15.%20architecture-eval/Day15-一次请求经过哪里.html">互动课件：一次请求经过哪里（沿 Day 09 工作台的真实代码走一遍，画出你的请求与数据流图）</a></li>
+                  </ul>
+                </div>
+              </td>
             </tr>
             <tr id="day-16" data-study-day="46-16" data-mode="meeting">
               <th scope="row"><span class="day-number">Day 16</span></th>
               <td><span class="day-label">教学安排</span><strong class="lesson-topic">技术架构②：Workflow、Agent 与 Graph</strong>老师用同一个资料整理任务，对照程序规定步骤与模型选择下一步；在 Graph（流程／状态图）上讲节点、连线、分支、循环与状态，示范一次工具调用和停止。学员画主项目执行图，标出人工确认与失败去向，课后补写选择理由。本日只读图、画图，不学框架代码；Day 23 再亲手写出循环。</td>
               <td><span class="day-label">目标</span>能画出执行过程，说明谁决定下一步、何时停止，以及为什么采用这种方式。</td>
-              <td><span class="day-label">产出</span>主项目执行图：步骤、状态、工具、人工确认、停止条件与方案取舍。</td>
+              <td><span class="day-label">产出</span>主项目执行图：步骤、状态、工具、人工确认、停止条件与方案取舍。
+                <div class="day-attachments" id="day16-materials">
+                  <strong>自学课件</strong>
+                  <ul>
+                    <li><a href="attachments/15.%20architecture-eval/Day16-Workflow与Agent.html">互动课件：Workflow、Agent 与 Graph（读一张执行图，画出主项目执行图并自动检查）</a></li>
+                  </ul>
+                </div>
+              </td>
             </tr>
             <tr id="day-17" data-study-day="46-17" data-mode="meeting">
               <th scope="row"><span class="day-number">Day 17</span></th>
               <td><span class="day-label">教学安排</span><strong class="lesson-topic">动态执行示范与 PRD 评审</strong>前 15 分钟演示 Dynamic workflow：资料缺项后，模型根据结果选择重读已有材料、询问用户或停止，区分预设分支与执行中调整路径。后 45 分钟评审已有交互与架构，对照 Demo 追问输入输出、数据依赖和人工边界。课后修订同一份 PRD，关闭一个最影响评测的问题。</td>
               <td><span class="day-label">目标</span>能解释动态路径的决定依据与停止条件，把方案写成可与研发讨论的需求。</td>
-              <td><span class="day-label">产出</span>第二版 PRD：交互与执行规则、方案选择、实现状态和待解决问题。</td>
+              <td><span class="day-label">产出</span>第二版 PRD：交互与执行规则、方案选择、实现状态和待解决问题。
+                <div class="day-attachments" id="day17-materials">
+                  <strong>自学课件与实验</strong>
+                  <ul>
+                    <li><a href="attachments/15.%20architecture-eval/Day17-动态执行与PRD评审.html">互动课件：动态执行与 PRD 评审（第 3 步在页面里真实对照给不给决定规则）</a></li>
+                    <li><a href="attachments/12.%20agent-practice/lab/README.md">实验说明：本地小助手、你自己的 API Key</a></li>
+                  </ul>
+                </div>
+              </td>
             </tr>
             <tr id="day-18" data-study-day="46-18" data-mode="meeting">
               <th scope="row"><span class="day-number">Day 18</span></th>
               <td><span class="day-label">教学安排</span><strong class="lesson-topic">离线评测①：老师示范怎样判断结果</strong>老师用少量主项目输出示范人工基线、评分标准与错误分类，学员当场评分并说明依据。讲清开发样例用于修改、终验样例留到最后检查；课后只完成一份小规模评测草案。</td>
               <td><span class="day-label">目标</span>能用明确标准判断输出好坏，区分功能能运行与结果可采用。</td>
-              <td><span class="day-label">产出</span>评测草案：任务样例、人工基线、评分规则与错误类型。</td>
+              <td><span class="day-label">产出</span>评测草案：任务样例、人工基线、评分规则与错误类型。
+                <div class="day-attachments" id="day18-materials">
+                  <strong>自学课件</strong>
+                  <ul>
+                    <li><a href="attachments/15.%20architecture-eval/Day18-离线评测示范.html">互动课件：离线评测①（给 4 份输出打分、对照老师基线、写评测草案）</a></li>
+                    <li><a href="attachments/15.%20architecture-eval/data/dev_samples.json">本周开发样例 D1–D8（JSON，教学模拟数据）</a></li>
+                  </ul>
+                </div>
+              </td>
             </tr>
             <tr id="day-19" data-study-day="46-19" data-mode="meeting">
               <th scope="row"><span class="day-number">Day 19</span></th>
               <td><span class="day-label">教学安排</span><strong class="lesson-topic">离线评测②：学员试评与方案修订</strong>学员按草案试评，师生对同一输出评分并讨论分歧。老师用一例示范只改一个因素后怎样复测，再核对样例覆盖及耗时成本记录；另行预留终验样例。学员课后定稿开发样例与记录表。</td>
               <td><span class="day-label">目标</span>让评分规则可以复用，为后续比较版本做好准备。</td>
-              <td><span class="day-label">产出</span>评测方案、评分校准记录与开发样例；老师另存终验样例。</td>
+              <td><span class="day-label">产出</span>评测方案、评分校准记录与开发样例；老师另存终验样例。
+                <div class="day-attachments" id="day19-materials">
+                  <strong>自学课件</strong>
+                  <ul>
+                    <li><a href="attachments/15.%20architecture-eval/Day19-评测校准与方案.html">互动课件：离线评测②（校准评分、只改一个因素再复测、样例覆盖与成本，定稿评测方案）</a></li>
+                  </ul>
+                </div>
+              </td>
             </tr>
             <tr id="day-20" data-study-day="46-20" data-mode="independent">
               <th scope="row"><span class="day-number">Day 20</span><span class="session-kind">独立练习</span></th>
               <td><span class="day-label">教学安排</span><strong class="lesson-topic">运行一轮小评测</strong>用 Day 19 的开发样例运行主项目，按同一规则逐条评分，记录输出、错误、耗时与成本；依照课堂示例标出最影响任务完成的问题。当天只做评测，不同时改版本。</td>
               <td><span class="day-label">目标</span>得到可以回查的结果，找出一个值得优先修复的问题。</td>
-              <td><span class="day-label">产出</span>逐条评测记录、当前版本与优先问题。</td>
+              <td><span class="day-label">产出</span>逐条评测记录、当前版本与优先问题。
+                <div class="day-attachments" id="day20-materials">
+                  <strong>练习材料</strong>
+                  <ul>
+                    <li><a href="attachments/15.%20architecture-eval/Day19-评测校准与方案.html#s9">任务单与小评测记录表：Day 19 课件第 9 步</a></li>
+                    <li><a href="attachments/15.%20architecture-eval/data/dev_samples.json">本周开发样例 D1–D8（JSON）</a></li>
+                  </ul>
+                </div>
+              </td>
             </tr>
             <tr id="day-21" data-study-day="46-21" data-mode="independent">
               <th scope="row"><span class="day-number">Day 21</span><span class="session-kind">独立练习</span></th>
               <td><span class="day-label">教学安排</span><strong class="lesson-topic">改一个问题，做前后对照</strong>从 Day 20 结果中选一个已有依据的小问题，只改一个主要因素，用同一批开发样例复测，记录质量、耗时和成本变化。无法定位或修复时，保留复现步骤，带到 Day 28 的 Harness 课一起处理。</td>
               <td><span class="day-label">目标</span>尝试用证据判断修改是否有效，识别仍需要老师帮助的部分。</td>
-              <td><span class="day-label">产出</span>一项修改的前后对照，或可复现的问题记录。</td>
+              <td><span class="day-label">产出</span>一项修改的前后对照，或可复现的问题记录。
+                <div class="day-attachments" id="day21-materials">
+                  <strong>练习材料</strong>
+                  <ul>
+                    <li><a href="attachments/15.%20architecture-eval/Day19-评测校准与方案.html#s9">前后对照表与复现记录模板：Day 19 课件第 9 步</a></li>
+                  </ul>
+                </div>
+              </td>
             </tr>
           </tbody>
         </table>

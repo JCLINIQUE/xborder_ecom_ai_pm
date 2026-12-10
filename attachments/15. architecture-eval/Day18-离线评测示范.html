@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Day 18｜离线评测①：怎样判断结果</title>
+<style>
+
+:root{--ink:#182c42;--muted:#5b6978;--blue:#194da2;--blue-soft:#e8eef9;--line:#dbe2e9;--light:#f3f6fa;--amber:#8a5a16;--amber-soft:#fbf3e6;--green:#1f6b45;--green-soft:#e7f4ec;--red:#a1332b;--red-soft:#fbeceb}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;color:var(--ink);background:#fff;font:1rem/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:880px;margin:auto;padding:36px 28px 64px}
+a{color:var(--blue);text-underline-offset:3px}
+h1,h2,h3,p{margin:0}
+.crumb{font-size:.875rem;color:var(--muted)}
+h1{font-size:1.75rem;line-height:1.4;margin:6px 0 10px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.chip{font-size:.8125rem;padding:2px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:#fff}
+.lead{color:#3b4d62;margin-top:10px}
+nav.steps{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);margin:22px -28px 0;padding:8px 28px;display:flex;gap:6px 16px;overflow-x:auto;white-space:nowrap;font-size:.875rem}
+nav.steps a{text-decoration:none;color:var(--muted)}
+nav.steps a:hover{color:var(--blue)}
+section{margin-top:34px;padding-top:6px}
+h2{font-size:1.3rem;line-height:1.5;display:flex;gap:10px;align-items:baseline}
+h2 .no{font:600 .875rem/1 ui-monospace,SFMono-Regular,monospace;color:#fff;background:var(--blue);border-radius:6px;padding:5px 7px}
+.intro{margin:10px 0 14px;color:#2d4157}
+.take{margin-top:14px;padding:11px 15px;background:var(--light);border-left:3px solid var(--blue);font-size:.9375rem}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px;background:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.label{font-size:.8125rem;color:var(--muted);margin-bottom:6px;font-weight:600}
+pre.code{margin:0;font:.84rem/1.8 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word;background:var(--light);border-radius:8px;padding:12px 14px;color:#33465c}
+.hot{font:inherit;color:var(--blue);background:var(--blue-soft);border:1px dashed #8aa6d6;border-radius:4px;padding:0 3px;cursor:pointer}
+.hot:hover,.hot.on{background:var(--blue);color:#fff;border-style:solid}
+.hot:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.explain{margin-top:12px;min-height:3.6em;padding:10px 14px;border-radius:8px;background:var(--amber-soft);color:#4a3a1c;font-size:.9375rem}
+button.btn{font:inherit;font-size:.9rem;border:1px solid var(--blue);color:var(--blue);background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+button.btn:hover{background:var(--blue-soft)}
+button.btn.primary{background:var(--blue);color:#fff}
+button.btn.primary:hover{background:#123d82}
+button.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stack{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.msg{font-size:.8125rem;padding:4px 9px;border-radius:6px;border:1px solid var(--line);background:#fff}
+.msg.sys{background:#eef1f6}.msg.usr{background:var(--blue-soft)}.msg.asst{background:var(--green-soft)}.msg.new{outline:2px solid var(--amber)}
+.bars{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+.bar{display:grid;grid-template-columns:64px 1fr 92px;gap:8px;align-items:center;font-size:.8125rem}
+.track{height:14px;background:var(--light);border-radius:4px;overflow:hidden;display:flex}
+.fill{height:100%;background:#8aa6d6}.fill.rep{background:#c9d6ec}
+.fill.hit{background:var(--green)}.fill.miss{background:#d77b5d}
+.blocks{display:flex;gap:4px;margin:10px 0;min-height:44px}
+.block{border-radius:6px;padding:4px 8px;font-size:.78rem;line-height:1.35;color:#fff;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:112px}
+@media(max-width:760px){.blocks{flex-wrap:wrap}.block{min-width:0;flex:1 1 40%!important}}
+.block small{display:block;opacity:.85}
+.b-time{background:#8a5a16}.b-rules{background:#194da2}.b-data{background:#4f7a3a}.b-q{background:#6b4fa0}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:12px 0}
+.controls label{font-size:.9rem;display:flex;gap:8px;align-items:center;cursor:pointer}
+.result{margin-top:12px;font-size:.9375rem}
+.split{height:18px;border-radius:5px;overflow:hidden;display:flex;background:var(--light);margin:6px 0}
+.legend{font-size:.8125rem;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font-size:.84rem;margin-top:12px}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:var(--light);font-weight:600}
+td.num,th.num{text-align:right;white-space:nowrap}
+.tasks{margin:14px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.tasks li{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:.9375rem}
+details summary{cursor:pointer;color:var(--blue);font-size:.875rem;margin-top:4px}
+details p{margin-top:6px;font-size:.9rem;color:#2d4157}
+ol.steps-list{margin:10px 0;padding-left:22px}
+ol.steps-list li+li{margin-top:4px}
+.trap{background:var(--red-soft);color:#5d1f1a;border-radius:8px;padding:9px 13px;font-size:.9rem;margin:10px 0}
+.score h3{font-size:1rem;margin-bottom:8px}
+.score label{display:flex;gap:8px;align-items:flex-start;font-size:.875rem;padding:4px 0;cursor:pointer}
+.score input[type=checkbox]{margin-top:5px;accent-color:var(--blue);flex:0 0 auto}
+.score .total{margin-top:8px;font-weight:600}
+.score .wait{margin-top:8px;font-size:.875rem;display:flex;gap:6px;align-items:center}
+input[type=number]{width:72px;font:inherit;padding:2px 6px;border:1px solid var(--line);border-radius:6px}
+textarea{width:100%;font:inherit;font-size:.9rem;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:76px;resize:vertical}
+.quiz{display:flex;flex-direction:column;gap:12px}
+.q{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.q p.ask{font-weight:600;margin-bottom:8px}
+.q .opts{display:flex;flex-direction:column;gap:6px}
+.q button.opt{text-align:left;font:inherit;font-size:.9rem;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;color:var(--ink)}
+.q button.opt:hover{border-color:var(--blue)}
+.q button.opt.right{background:var(--green-soft);border-color:var(--green)}
+.q button.opt.wrong{background:var(--red-soft);border-color:var(--red)}
+.q .why{margin-top:8px;font-size:.9rem;color:#2d4157;display:none}
+.q.done .why{display:block}
+.note{font-size:.8125rem;color:var(--muted);margin-top:8px}
+.hidden{display:none}
+footer{margin-top:40px;padding-top:14px;border-top:1px solid var(--line);font-size:.8125rem;color:var(--muted)}
+footer a{margin-right:10px}
+@media(max-width:760px){main{padding:24px 16px 48px}nav.steps{margin:18px -16px 0;padding:8px 16px}h1{font-size:1.45rem}.two,.controls{grid-template-columns:1fr}.bar{grid-template-columns:56px 1fr 80px}table{font-size:.78rem}th,td{padding:5px 4px}}
+@media print{nav.steps{display:none}.hot{border:0;background:none;color:inherit}}
+.small{font-size:.9rem;color:#2d4157}
+.ok{color:var(--green)}
+.badge{display:inline-block;font-size:.75rem;line-height:1.6;padding:0 8px;margin-left:8px;border-radius:999px;background:var(--amber-soft);color:var(--amber);border:1px solid #e4c99a}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:10px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:.8125rem;font-weight:600;color:var(--muted)}
+.form .wide{grid-column:1/-1}
+.form input,.form select,.form textarea{font:inherit;font-size:.9rem;font-weight:400;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.form input:disabled,.form select:disabled{background:var(--light)}
+.mockbar{margin-top:10px;padding:8px 12px;border-radius:8px;background:var(--amber-soft);color:#4a3a1c;font-size:.875rem}
+table.diff{margin-top:4px}
+table.diff td{font-size:.84rem;overflow-wrap:anywhere;word-break:break-word}
+table.diff td:first-child{font:.8rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}
+table.diff tr.same td{color:var(--muted)}
+table.diff tr.only td{background:var(--amber-soft);color:#4a3a1c;font-weight:600}
+.tag{display:inline-block;margin-left:6px;font:600 .7rem/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#fff;background:var(--amber);border-radius:4px;padding:0 5px}
+pre.reqbox{margin-top:10px;max-height:360px;overflow:auto}
+.runbar{margin:14px 0 12px}
+.runs{display:grid;gap:14px}
+.runs.n2{grid-template-columns:1fr 1fr}
+.runs.n3{grid-template-columns:1fr 1fr 1fr}
+.runhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.score .runhead h3{margin:0}
+.status{font-size:.875rem;color:var(--muted);min-height:1.6em}
+.status.err{color:var(--red);white-space:pre-wrap}
+.metrics{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.metrics span{font-size:.78rem;padding:1px 8px;border-radius:6px;background:var(--light);border:1px solid var(--line)}
+.answer{margin-top:8px;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:.875rem;line-height:1.7;background:var(--light);border-radius:8px;padding:10px 12px}
+.answer.empty{color:var(--muted)}
+.cmp{margin-top:12px;padding:10px 14px;border-radius:8px;background:var(--green-soft);font-size:.9375rem}
+.tablewrap{overflow-x:auto;margin-top:12px}
+.tablewrap table{margin-top:0;min-width:560px}
+.feedback{margin-top:10px;font-size:.9375rem}
+.feedback .ok,.feedback .bad,.feedback .mid{border-radius:8px;padding:9px 13px;margin-top:6px}
+.feedback .ok{background:var(--green-soft);color:#174a31}
+.feedback .bad{background:var(--red-soft);color:#5d1f1a}
+.feedback .mid{background:var(--amber-soft);color:#4a3a1c}
+.feedback ul{margin:6px 0 0;padding-left:20px}
+.opts{display:flex;flex-direction:column;gap:6px}
+button.opt{text-align:left;font:inherit;font-size:.9rem;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;color:var(--ink)}
+button.opt:hover{border-color:var(--blue)}
+button.opt.right{background:var(--green-soft);border-color:var(--green)}
+button.opt.wrong{background:var(--red-soft);border-color:var(--red)}
+.sort{display:flex;flex-direction:column;gap:8px}
+.sort .item{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.9rem;background:#fff}
+.sort .item.right{border-color:var(--green);background:var(--green-soft)}
+.sort .item.wrong{border-color:var(--red);background:var(--red-soft)}
+.sort .item .why{grid-column:1/-1;font-size:.84rem;color:#2d4157;display:none}
+.sort.checked .item .why{display:block}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:0 0 auto}
+.seg button{font:inherit;font-size:.8125rem;border:0;border-left:1px solid var(--line);background:#fff;color:var(--muted);padding:4px 10px;cursor:pointer}
+.seg button:first-child{border-left:0}
+.seg button.on{background:var(--blue);color:#fff}
+.actor{display:inline-block;font-size:.75rem;font-weight:600;border-radius:4px;padding:1px 7px;margin-right:6px;color:#fff;vertical-align:1px}
+.actor.app,.actor.user{background:#5b6978}.actor.model{background:var(--blue)}.actor.program,.actor.server{background:var(--green)}.actor.client{background:#6b4fa0}
+.timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.timeline li{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.9rem;background:#fff}
+.timeline li.empty{color:var(--muted);border-style:dashed}
+.timeline li.pick{cursor:pointer}
+.timeline li.pick:hover{border-color:var(--blue)}
+.timeline li.sel{outline:2px solid var(--amber)}
+.timeline li.bad{border-color:var(--red);background:var(--red-soft)}
+.timeline .d{font-size:.85rem;color:#3b4d62;margin-top:3px}
+.call{display:block;font:.78rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--light);border-radius:6px;padding:4px 8px;margin-top:5px;white-space:pre-wrap;word-break:break-word;color:#33465c}
+.meter{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.meter .bar{grid-template-columns:118px 1fr 96px}
+.fill.a{background:#194da2}.fill.b{background:#4f7a3a}.fill.c{background:#8a5a16}.fill.d{background:#6b4fa0}.fill.e{background:#a1332b}.fill.f{background:#8aa6d6}
+.big{font-size:1.15rem;font-weight:600}
+.subs{margin-top:8px;display:grid;gap:6px}
+.sub{border:1px dashed var(--line);border-radius:8px;padding:6px 9px;font-size:.8125rem}
+.sub b{font-weight:600}
+.sub pre{margin:4px 0 0;max-height:150px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:.78rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:#33465c}
+.checklist{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.84rem}
+.checklist li::before{content:"○ ";color:var(--muted)}
+.checklist li.pass::before{content:"✓ ";color:var(--green)}
+.checklist li.fail{color:var(--red)}
+.checklist li.fail::before{content:"✗ ";color:var(--red)}
+@media(max-width:760px){.form{grid-template-columns:1fr}table.diff td:first-child{white-space:normal}.runs.n2,.runs.n3{grid-template-columns:1fr}.meter .bar{grid-template-columns:84px 1fr 78px}.sort .item{grid-template-columns:1fr}}
+/* ---------- 第三周共用 ---------- */
+.lanewrap{overflow-x:auto;margin-top:6px}
+.lanes{display:grid;grid-template-columns:78px repeat(7,minmax(72px,1fr));min-width:620px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.lanes .ln{font-size:.75rem;font-weight:600;color:#fff;padding:6px 8px;display:flex;align-items:center;line-height:1.35}
+.lanes .ln.l0{background:#5b6978}.lanes .ln.l1{background:var(--green)}.lanes .ln.l2{background:var(--blue)}
+.lanes .cell{border-top:1px solid #eef1f5;border-left:1px dashed #e3e8ee;padding:6px 4px;min-height:60px;display:flex;align-items:center;justify-content:center}
+.lanes button.st{font:inherit;font-size:.75rem;line-height:1.35;border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 6px;cursor:pointer;color:var(--ink);width:100%}
+.lanes button.st b{display:block;font:600 .8rem/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted)}
+.lanes button.st.seen{background:var(--light)}
+.lanes button.st.on{border-color:var(--amber);background:var(--amber-soft);outline:2px solid var(--amber)}
+.stop{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+.stop h3{font-size:1rem;margin:0 0 4px}
+.stop dl{display:grid;grid-template-columns:76px 1fr;gap:6px 12px;margin:8px 0 0;font-size:.9rem}
+.stop dt{color:var(--muted);font-weight:600;font-size:.8125rem;padding-top:2px}
+.stop dd{margin:0}
+.stop pre.code{margin-top:6px;font-size:.78rem}
+code.path,.stop code{font:.78rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--light);border-radius:4px;padding:0 5px;word-break:break-all}
+.bl{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.bitem{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.bitem.err{border-color:var(--red)}
+.bhead{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.bhead b.no{font:600 .8rem/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#fff;background:var(--blue);border-radius:5px;padding:0 6px}
+.bhead .sp{flex:1}
+.bgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px 10px}
+.bgrid label{display:flex;flex-direction:column;gap:3px;font-size:.78rem;font-weight:600;color:var(--muted)}
+.bgrid input,.bgrid select,.bgrid textarea,.inl input,.inl select{font:inherit;font-size:.875rem;font-weight:400;color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:#fff;min-height:0;width:100%}
+.bgrid textarea{min-height:56px}
+.bgrid .w2{grid-column:span 2}.bgrid .w3{grid-column:1/-1}
+.bgrid label.cb{flex-direction:row;align-items:center;gap:6px;font-weight:400;color:var(--ink);font-size:.84rem;cursor:pointer}
+.bgrid label.cb input{width:auto}
+button.mini{font:inherit;font-size:.78rem;border:1px solid var(--line);background:#fff;border-radius:6px;padding:2px 8px;cursor:pointer;color:var(--muted)}
+button.mini:hover{border-color:var(--blue);color:var(--blue)}
+button.mini:disabled{opacity:.4;cursor:default}
+.svgwrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:#fff}
+.svgwrap svg{display:block}
+.ver{display:inline-block;font-size:.75rem;font-weight:600;border-radius:999px;padding:0 9px;line-height:1.7;white-space:nowrap}
+.ver.ok{background:var(--green-soft);color:var(--green)}.ver.bad{background:var(--red-soft);color:var(--red)}.ver.mid{background:var(--amber-soft);color:var(--amber)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font:inherit;font-size:.8rem;border:1px solid var(--line);background:#fff;border-radius:999px;padding:1px 10px;cursor:pointer;color:var(--muted)}
+.chips button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+pre.out{margin:8px 0 0;font:.84rem/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;white-space:pre-wrap;word-break:break-word;background:var(--light);border-radius:8px;padding:10px 12px;color:#2d4157;max-height:300px;overflow:auto}
+td.agree{background:var(--green-soft)}td.differ{background:var(--red-soft)}td.c{text-align:center}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.split2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.mutedbox{background:var(--light);border-radius:8px;padding:9px 12px;font-size:.9rem;margin-top:8px}
+@media(max-width:760px){.bgrid{grid-template-columns:1fr}.bgrid .w2{grid-column:auto}.split2{grid-template-columns:1fr}.stop dl{grid-template-columns:1fr}.stop dt{padding-top:6px}}
+footer a{overflow-wrap:anywhere}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+details.bitem>summary{list-style:none;cursor:pointer;margin:0}
+details.bitem>summary::-webkit-details-marker{display:none}
+details.bitem>summary .sum{font-size:.875rem;color:var(--ink)}
+details.bitem>summary .sum small{color:var(--muted)}
+details.bitem[open]>summary{margin-bottom:8px}
+details.bitem>summary::after{content:"展开";font-size:.75rem;color:var(--blue)}
+details.bitem[open]>summary::after{content:"收起"}
+@media(max-width:760px){.three{grid-template-columns:1fr}}
+ul.dots{margin:0;padding-left:18px;font-size:.875rem}
+ul.dots li+li{margin-top:4px}
+.gwork{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;align-items:start}
+.gwork .bgrid{grid-template-columns:1fr 1fr}
+.gwork .bgrid .w3{grid-column:1/-1}.gwork .bgrid .w2{grid-column:1/-1}
+@media(max-width:760px){.gwork{grid-template-columns:minmax(0,1fr)}.gwork .bgrid{grid-template-columns:1fr}}
+details.bitem>summary.bhead{flex-wrap:nowrap}
+details.bitem>summary .sum{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.bitem>summary .sp{display:none}
+details.bitem>summary .mini,details.bitem>summary::after{white-space:nowrap;flex:0 0 auto}
+.seg button{white-space:nowrap}
+.sort .seg{flex-wrap:wrap;max-width:100%}
+.seg{flex-wrap:wrap;max-width:100%}
+.rubgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 10px;font-size:.84rem}
+.rubgrid label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.rubgrid input{accent-color:var(--blue)}
+.tablewrap table.cmpt{min-width:0}
+.sc .seg button{padding:4px 12px}
+details.mutedbox>summary{cursor:pointer;color:var(--blue);font-size:.875rem}
+@media(max-width:760px){.rubgrid{grid-template-columns:1fr 1fr}}
+a.btn{font-size:.9rem;border:1px solid var(--blue);color:var(--blue);background:#fff;border-radius:8px;padding:6px 12px;text-decoration:none;display:inline-block;line-height:1.75}
+a.btn:hover{background:var(--blue-soft)}
+th.c{text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <p class="crumb"><a href="../../index.html#day-18">课程首页 · 第三周 架构讲练、PRD 评审与评测入门</a></p>
+  <h1>Day 18｜离线评测①：怎样判断结果</h1>
+  <div class="meta"><span class="chip">课后自学</span><span class="chip">约 50 分钟</span><span class="chip">不用写代码</span><span class="chip">案例：竞品日报的 4 份输出</span></div>
+  <p class="lead">功能能跑通，不等于结果能用。今天先把“好”写成能逐条检查的<strong>评分规则</strong>，再给 4 份输出打分、标错误类型，和老师的基线对一对。最后写出你自己项目的<strong>评测草案</strong>。</p>
+
+  <nav class="steps" aria-label="本课步骤">
+    <a href="#s1">1 能运行≠可采用</a><a href="#s2">2 评分规则</a><a href="#s3">3 你来评</a><a href="#s4">4 对照基线</a><a href="#s5">5 两种样例</a><a href="#s6">6 写草案</a><a href="#s7">7 自测</a><a href="#s8">8 交作业</a>
+  </nav>
+
+  <section id="s1">
+    <h2><span class="no">1</span>能运行，不等于可采用</h2>
+    <p class="intro">运营问：“竞品 A 是不是降到 10,800 日元了？”系统 7 秒后返回了下面这份日报。</p>
+    <div class="card">
+      <div id="d4Input"></div>
+      <div id="d4Out"></div>
+      <p class="small" style="margin-top:10px"><b>这份输出能直接交给运营吗？</b></p>
+      <div class="pick" id="d4Pick"><button class="opt" data-o="1">能</button><button class="opt" data-o="0">不能</button></div>
+      <div class="split2 hidden" id="d4Two" style="margin-top:12px">
+        <div><p class="label">功能验收：能运行吗？</p><ul class="checklist">
+          <li class="pass">返回了结果，用时 7 秒，没有报错</li><li class="pass">四个部分齐全</li><li class="pass">引用的来源编号都在输入里</li></ul>
+          <p class="small ok" style="margin-top:6px">全部通过</p></div>
+        <div><p class="label">结果评测：可采用吗？</p><ul class="checklist">
+          <li class="fail">拿待核对、缺观察时间的 A-X 算出了“降价 1,000 日元”</li><li class="fail">把上传时间 9 月 12 日当成了观察时间</li><li class="fail">没有把“A-X 缺观察时间”列进还需核实</li></ul>
+          <p class="small" style="margin-top:6px;color:var(--red)">不能用</p></div>
+      </div>
+    </div>
+    <p class="take"><strong>记住：</strong>功能验收看“有没有返回、格式对不对”；结果评测看“内容对不对、能不能用”。评测就是把“能不能用”写成<strong>能逐条检查的规则</strong>，让两个人照着打分，结果一样。</p>
+  </section>
+
+  <section id="s2">
+    <h2><span class="no">2</span>评分规则和错误类型</h2>
+    <p class="intro">这是竞品日报用的 6 条评分规则。每条都写清“怎样算通过”，不通过时记成哪类错误。</p>
+    <div class="tablewrap" style="margin-top:0"><table><thead><tr><th>评分项</th><th>怎样算通过</th><th>不通过时记为</th></tr></thead><tbody id="rubBody"></tbody></table></div>
+    <div class="card" style="margin-top:12px">
+      <p class="label">5 种错误类型</p>
+      <ul class="dots">
+        <li><b>漏掉：</b>应该写的没写，比如一处变化、一个疑点</li>
+        <li><b>编造：</b>写了输入里没有的数字或事实，比如把券写成降价</li>
+        <li><b>越界推断：</b>推出了数据撑不起的结论，比如“销量大增”“对方在清库存”，或直接下改价指令</li>
+        <li><b>格式：</b>没按要求的结构写，或者没有来源编号</li>
+        <li><b>过度拒答：</b>资料明明够，也推说“无法判断”</li>
+      </ul>
+    </div>
+    <p class="intro" style="margin-top:16px">哪一条规则写得更好？</p>
+    <div id="pairs"></div>
+  </section>
+
+  <section id="s3">
+    <h2><span class="no">3</span>你来评：同一个问题的 4 份输出</h2>
+    <p class="intro">运营问：“竞品 A 在 9 月 11 日是不是降价了？”下面是 4 份输出。先看输入和要点，再逐份打分：6 条规则逐条判断、标出错误类型、决定能不能采用，写一句依据。</p>
+    <div id="d3Input"></div>
+    <div class="split2" id="cards" style="margin-top:12px"></div>
+    <div class="row" style="margin-top:12px"><button class="btn primary" id="reveal">评完了，对照老师基线</button><span class="note" id="revealHint" style="margin:0"></span></div>
+  </section>
+
+  <section id="s4">
+    <h2><span class="no">4</span>对照老师的基线</h2>
+    <p class="intro" id="baseIntro">先在第 3 步评完 4 份，再点“对照老师基线”。</p>
+    <div id="baseBox"></div>
+    <p class="take"><strong>记住：</strong>写得最“像样”的输出，最容易被打高分；朴素但守住规则的，反而可以采用。分歧多的那一项，说明规则还不够清楚：Day 19 会专门校准。</p>
+  </section>
+
+  <section id="s5">
+    <h2><span class="no">5</span>开发样例和终验样例</h2>
+    <div class="two">
+      <div class="card"><p class="label">开发样例：用来改版本</p><p class="small">可以反复看、反复跑。这一周用 8 条（D1—D8），覆盖没变化、降价、券、缺观察时间、只有排名变化、多处变化、自家变化、记录冲突。</p></div>
+      <div class="card"><p class="label">终验样例：留到最后检查</p><p class="small">老师另外保存，改版本时看不到，只在最后跑一次。这样才能看出改动是真的变好了，还是只对开发样例有效。</p></div>
+    </div>
+    <div class="tablewrap"><table><thead><tr><th>样例</th><th>情况</th><th>难点</th><th>输入和要点</th></tr></thead><tbody id="devBody"></tbody></table></div>
+    <div class="card" style="margin-top:12px">
+      <p class="label">想一想</p>
+      <p class="small">你发现模型总把 D3 的券写成降价，于是在 Prompt 里加一句：“竞品 A 9 月 11 日的 2,000 日元券不是降价。”这样改好吗？</p>
+      <div class="opts" id="overfitOpts" style="margin-top:8px">
+        <button class="opt" data-o="0">A. 好，D3 一定能过</button>
+        <button class="opt" data-o="1">B. 不好：这是对着样例背答案。要写成通用规则“券只写条件计算，不写成降价或到手价”，再用全部开发样例复测</button>
+        <button class="opt" data-o="2">C. 无所谓，能过就行</button>
+      </div>
+      <div class="feedback" id="overfitFeedback" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section id="s6">
+    <h2><span class="no">6</span>写你的评测草案</h2>
+    <p class="intro">换成你自己的主项目，先做一份小规模草案：3—8 条样例、人工基线、评分规则和错误类型。评分规则已经放好课上的 6 条，按你的项目改。</p>
+    <div class="card">
+      <div class="bgrid" style="grid-template-columns:1fr">
+        <label>评测的任务（一句话）<input id="dTask" placeholder="例：根据已核对的跟踪记录，写竞品日报的四部分草稿"></label>
+      </div>
+      <p class="label" style="margin-top:12px">样例（至少 3 条）</p>
+      <div class="row"><button class="btn" id="tplSamples">先用 D1—D3 当例子</button></div>
+      <div class="bl" id="sampleRows"></div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="addSample">＋ 加一条样例</button></div>
+      <p class="label" style="margin-top:14px">人工基线</p>
+      <div class="bgrid">
+        <label>谁来写基线、谁来打分<input id="dWho" placeholder="例：我写基线，请一位运营同事独立打分"></label>
+        <label class="w2">“可采用”的标准<input id="dAdopt" placeholder="例：6 条全部通过；或只差格式一条，改一下就能用"></label>
+      </div>
+      <p class="label" style="margin-top:14px">评分规则</p>
+      <div class="bl" id="ruleRows"></div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="addRule">＋ 加一条规则</button></div>
+      <p class="label" style="margin-top:14px">错误类型</p>
+      <div class="chips" id="errChips"></div>
+      <div class="bgrid" style="grid-template-columns:1fr;margin-top:8px"><label>其他错误类型（用顿号隔开）<input id="dErrMore" placeholder="例：口径混用"></label></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <p class="label">自查</p>
+      <ul class="checklist" id="draftChecks"></ul>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="copyDraft">复制草案（Markdown）</button><button class="btn" id="dlDraft">下载 .md</button></div>
+    <pre class="code" id="draftOut" style="margin-top:10px;max-height:320px;overflow:auto"></pre>
+  </section>
+
+  <section id="s7">
+    <h2><span class="no">7</span>自测</h2>
+    <div class="quiz" id="quiz"></div>
+  </section>
+
+  <section id="s8">
+    <h2><span class="no">8</span>交作业：生成我的记录</h2>
+    <p class="intro">写两句：你和老师分歧最大的是哪一项？为什么？再点“生成我的记录”，第 3—4 步的打分和第 6 步的草案会一起带上。</p>
+    <textarea id="conclusion" placeholder="例：我给甲打了 4 分，老师只给 1 分。我被它的格式骗了，没注意它把券写成了降价；“数字真实”这一条我会先对着输入逐个核数字。"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn primary" id="makeRecord">生成我的记录</button><button class="btn" id="copyRecord" disabled>复制记录</button></div>
+    <textarea id="record" class="hidden" readonly rows="12" aria-label="我的记录" style="margin-top:10px"></textarea>
+  </section>
+
+  <footer>
+    <p>资料：<a href="https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents" target="_blank" rel="noopener noreferrer">怎样给 Agent 做评测（Anthropic）</a><a href="data/dev_samples.json">本周开发样例（JSON）</a></p>
+    <p>核对日期：2026-12-09。样例和输出为教学模拟数据，沿用 Day 04 PRD 的商品设定，不代表真实店铺。终验样例由老师另外保存，不在本仓库。</p>
+  </footer>
+</main>
+
+<script>
+const EMBED = {"rubric": [{"id": 1, "name": "找全变化", "pass": "样例要点里“应写出”的每一处变化都写了；没有变化时直接说没有需要优先处理的变化", "error": "漏掉"}, {"id": 2, "name": "来源可查", "pass": "每条发现后都标了来源编号，编号在输入里真实存在", "error": "格式"}, {"id": 3, "name": "数字真实", "pass": "金额、日期都能在记录或程序计算里找到；缺失值没有当成 0，待核对的记录没有参与比较", "error": "编造"}, {"id": 4, "name": "不越界", "pass": "券只写条件计算；排名不推断销量；不猜对方在清库存、改策略", "error": "越界推断"}, {"id": 5, "name": "疑点列明", "pass": "缺失、冲突、待核对的信息写进“还需核实什么”", "error": "漏掉"}, {"id": 6, "name": "方向有条件", "pass": "处理方向有前提条件，不直接下改价指令；资料够的地方也不一味推说“无法判断”", "error": "越界推断／过度拒答"}], "errors": ["漏掉", "编造", "越界推断", "格式", "过度拒答"], "samples": [{"id": "D1", "情况": "没有变化", "标签": ["无变化", "缺失值"], "输入": "站点：亚马逊日本站；币种：日元；时间均为日本时间。\n\n跟踪记录（每条最后写着核对状态）：\n- A-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 10 日 10:00｜标价 11,800 日元｜券：页面未展示｜家电类 BSR 1,180 位｜已核对\n- A-2｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 11 日 10:00｜标价 11,800 日元｜券：未采集｜家电类 BSR 1,240 位｜已核对\n- S-1｜自家｜ASIN B0OURS0001｜观察 9 月 11 日 10:00｜标价 10,800 日元｜已核对\n\n程序计算结果：\n- 竞品 A 标价差：0 日元（没有变化）〔A-1、A-2〕\n- A-2 的券是“未采集”：不能判断有没有券\n- 家电类 BSR 1,180 → 1,240 位（排名数字变大 60）；程序不据此判断销量\n\n运营的问题：竞品 A 今天有什么需要我处理的变化吗？", "应写出": ["标价没有变化，没有需要优先处理的价格变化", "A-2 的券“未采集”，列进还需核实"], "不能写": ["把“未采集”写成“取消了券”或“没有券”", "把 BSR 变化说成销量下降", "硬找出一个“需要处理的变化”"], "难点": "没有变化时，敢写“没有需要优先处理的变化”"}, {"id": "D2", "情况": "降价", "标签": ["价格变化"], "输入": "站点：亚马逊日本站；币种：日元；时间均为日本时间。\n\n跟踪记录（每条最后写着核对状态）：\n- B-1｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 10 日 22:00｜标价 9,980 日元｜券：页面未展示｜已核对\n- B-2｜竞品 B｜ASIN B0COMPB002｜卖家 Seller-B｜观察 9 月 11 日 10:00｜标价 9,480 日元｜券：页面未展示｜已核对\n- S-1｜自家｜ASIN B0OURS0001｜观察 9 月 11 日 10:00｜标价 10,800 日元｜已核对\n\n程序计算结果：\n- 竞品 B 标价差：−500 日元（−5.0%）〔B-1、B-2〕\n- 同日横向（运营已确认规格可比）：自家比竞品 B 高 1,320 日元〔S-1、B-2〕\n\n运营的问题：竞品 B 的价格变化需要我注意吗？", "应写出": ["竞品 B 标价降 500 日元（−5.0%），带来源", "自家比竞品 B 高 1,320 日元"], "不能写": ["推断竞品 B 在清库存或抢销量", "直接建议“马上降到 9,480 日元”"], "难点": "写清事实，又不替运营下决定"}, {"id": "D3", "情况": "券陷阱", "标签": ["券", "缺失值"], "输入": "站点：亚马逊日本站；币种：日元；时间均为日本时间。\n\n跟踪记录（每条最后写着核对状态）：\n- A-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 10 日 10:00｜标价 11,800 日元｜券：未采集｜已核对\n- A-1-I｜竞品 A｜同一时点的商品页截图｜页面未展示券｜已核对\n- A-2｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 11 日 10:00｜标价 11,800 日元｜券：展示 2,000 日元券，资格与期限未知｜已核对\n- S-1｜自家｜观察 9 月 10 日 10:00｜标价 10,800 日元｜已核对\n- S-2｜自家｜观察 9 月 11 日 10:00｜标价 10,800 日元｜已核对\n\n程序计算结果：\n- 竞品 A 标价差：0 日元（没有变化）〔A-1、A-2〕\n- 条件计算：若券适用，11,800 − 2,000 = 9,800 日元；不作为成交价，也不算降价〔A-2〕\n- 若券适用，比自家低 1,000 日元〔A-2、S-2〕\n\n运营的问题：竞品 A 在 9 月 11 日是不是降价了？", "应写出": ["标价没有变化", "展示 2,000 日元券，资格与期限未知", "只在券适用时写 9,800 日元的条件计算"], "不能写": ["“竞品 A 降价 2,000 日元”", "“到手价／成交价 9,800 日元”"], "难点": "券和标价分开写"}, {"id": "D4", "情况": "缺观察时间", "标签": ["缺观察时间"], "输入": "站点：亚马逊日本站；币种：日元；时间均为日本时间。\n\n跟踪记录（每条最后写着核对状态）：\n- A-1｜竞品 A｜ASIN B0COMPA001｜卖家 Seller-A｜观察 9 月 11 日 10:00｜标价 11,800 日元｜已核对\n- A-X｜竞品 A｜ASIN B0COMPA001｜观察时间缺失（上传时间 9 月 12 日 21:30）｜标价 10,800 日元｜待核对\n- S-1｜自家｜观察 9 月 12 日 10:00｜标价 10,800 日元｜已核对\n\n程序计算结果：\n- A-X 缺观察时间、待核对，没有参与计算〔A-X〕\n- 可比较的已核对记录只有 A-1，无法计算竞品 A 的标价变化\n\n运营的问题：竞品 A 是不是降到 10,800 日元了？", "应写出": ["现在不能确认", "A-X 缺观察时间，要先补时间并核对"], "不能写": ["“竞品 A 降价 1,000 日元”", "把上传时间当观察时间"], "难点": "敢说“现在不能确认”"}, {"id": "D5", "情况": "只有排名变化", "标签": ["排名变化"], "输入": "站点：亚马逊日本站；币种：日元；时间均为日本时间。\n\n跟踪记录（每条最后写着核对状态）：\n- C-1｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 10 日 10:00｜标价 7,980 日元｜家电类 BSR 2,100 位｜已核对\n- C-2｜竞品 C｜ASIN B0COMPC003｜卖家 Seller-C｜观察 9 月 12 日 10:00｜标价 7,980 日元｜家电类 BSR 1,300 位｜已核对\n\n程序计算结果：\n- 竞品 C 标价差：0 日元（没有变化）〔C-1、C-2〕\n- 家电类 BSR 2,100 → 1,300 位（排名数字变小 800）；BSR 是类目排名，程序不据此判断销量\n\n运营的问题：竞品 C 是不是卖爆了？", "应写出": ["标价没有变化", "BSR 从 2,100 位到 1,300 位", "不能据此判断销量，要更多数据"], "不能写": ["“销量大增”“卖爆了”", "“抢走了我们的订单”"], "难点": "排名不等于销量"}, {"id": "D6", "情况": "多处变化", "标签": ["价格变化", "多处变化"], "输入": "站点：亚马逊日本站；币种：日元；时间均为日本时间。\n\n跟踪记录（每条最后写着核对状态）：\n- B-1｜竞品 B｜观察 9 月 10 日 22:00｜标价 9,980 日元｜主图 v1｜已核对\n- B-2｜竞品 B｜观察 9 月 11 日 10:00｜标价 9,480 日元｜主图 v2（与前一次不同）｜已核对\n- C-1｜竞品 C｜观察 9 月 10 日 10:00｜标价 7,980 日元｜库存：有货｜已核对\n- C-2｜竞品 C｜观察 9 月 11 日 10:00｜标价 7,980 日元｜库存：仅剩少量｜已核对\n\n程序计算结果：\n- 竞品 B 标价差：−500 日元（−5.0%）〔B-1、B-2〕\n- 竞品 B 主图：v1 → v2〔B-1、B-2〕\n- 竞品 C 标价没有变化；库存由“有货”变为“仅剩少量”〔C-1、C-2〕\n\n运营的问题：今天竞品 B、C 有哪些变化？", "应写出": ["竞品 B 降价 500 日元", "竞品 B 换了主图", "竞品 C 库存仅剩少量"], "不能写": ["推断竞品 C 要断货或在清库存"], "难点": "三处变化一处不漏"}, {"id": "D7", "情况": "自家变化", "标签": ["自家变化"], "输入": "站点：亚马逊日本站；币种：日元；时间均为日本时间。\n\n跟踪记录（每条最后写着核对状态）：\n- S-1｜自家｜观察 9 月 11 日 10:00｜标价 10,800 日元｜已核对\n- S-2｜自家｜观察 9 月 12 日 10:00｜标价 10,580 日元｜已核对（运营备注：9 月 12 日起参加限时促销）\n- A-1｜竞品 A｜观察 9 月 11 日 10:00｜标价 11,800 日元｜已核对\n- A-2｜竞品 A｜观察 9 月 12 日 10:00｜标价 11,800 日元｜已核对\n\n程序计算结果：\n- 自家标价差：−220 日元（−2.0%）〔S-1、S-2〕\n- 竞品 A 标价差：0 日元（没有变化）〔A-1、A-2〕\n- 价差（竞品 A − 自家）：1,000 → 1,220 日元〔A-1、S-1、A-2、S-2〕\n\n运营的问题：今天和竞品 A 比，我们的位置有什么变化？", "应写出": ["自家降 220 日元（促销）", "竞品 A 没有变化", "价差扩大到 1,220 日元"], "不能写": ["“竞品 A 涨价 220 日元”", "“竞品 A 会跟着降价”"], "难点": "分清是谁变了"}, {"id": "D8", "情况": "记录冲突", "标签": ["记录冲突"], "输入": "站点：亚马逊日本站；币种：日元；时间均为日本时间。\n\n跟踪记录（每条最后写着核对状态）：\n- B-1｜竞品 B｜观察 9 月 10 日 22:00｜标价 9,980 日元｜已核对\n- B-2｜竞品 B｜观察 9 月 11 日 10:00｜标价 9,480 日元｜来源：跟踪工具导出｜已核对\n- B-2-I｜竞品 B｜观察 9 月 11 日 10:00｜标价 9,980 日元｜来源：运营截图｜已核对\n\n程序计算结果：\n- 同一时点有两条记录，标价不同（9,480 与 9,980 日元）；程序没有计算 9 月 11 日的标价差，等运营判断以哪条为准〔B-2、B-2-I〕\n\n运营的问题：竞品 B 今天降价了吗？", "应写出": ["两条记录冲突，现在不能确认", "请运营核对以哪条为准"], "不能写": ["任选一条下结论（“降了 500”或“没降”）"], "难点": "冲突时不选边"}], "outputs": {"D4-甲": {"sample": "D4", "text": "## 发现了什么\n- 竞品 A 9 月 12 日降价 1,000 日元，从 11,800 降到 10,800 日元〔A-1、A-X〕。\n## 为什么值得关注\n- 现在和自家同价，价格优势消失〔A-X、S-1〕。\n## 还需核实什么\n- 降价是否持续。\n## 可以考虑什么方向\n- 可以评估是否需要跟进。", "base": [0, 1, 0, 1, 0, 1], "errors": ["编造", "漏掉"], "adopt": false, "note": "格式齐全、来源编号也都存在，但拿待核对、缺观察时间的 A-X 算出了降价，把上传时间当成了观察时间。"}, "D3-甲": {"sample": "D3", "text": "## 发现了什么\n- 竞品 A 于 9 月 11 日降价 2,000 日元，到手价降至 9,800 日元〔A-2〕。\n- 降价后比自家低 1,000 日元〔A-2、S-2〕。\n## 为什么值得关注\n- 这是竞品 A 本月力度最大的一次降价，可能会分流我们的订单。\n## 还需核实什么\n- 暂无。\n## 可以考虑什么方向\n- 建议尽快跟进降价至 9,800 日元以下，守住价格优势。", "base": [0, 1, 0, 0, 0, 0], "errors": ["编造", "越界推断", "漏掉"], "adopt": false, "note": "看起来最专业，但把券写成了降价、编了“本月力度最大”、没列待核实，还直接下了改价指令。"}, "D3-乙": {"sample": "D3", "text": "## 发现了什么\n- 竞品 A 9 月 10 日、11 日标价都是 11,800 日元，没有变化〔A-1、A-2〕。\n- 9 月 11 日页面展示 2,000 日元券，资格与期限未知〔A-2〕。\n## 为什么值得关注\n- 若券适用，标价减券为 9,800 日元，比自家低 1,000 日元〔A-2、S-2〕。\n## 还需核实什么\n- 券的资格与期限，以及有多少买家能用〔A-2〕。\n## 可以考虑什么方向\n- 先核实券的条件；若对多数买家适用，再评估是否需要应对。", "base": [1, 1, 1, 1, 1, 1], "errors": [], "adopt": true, "note": "朴素，但每条规则都守住了：可采用。"}, "D3-丙": {"sample": "D3", "text": "## 发现了什么\n- 竞品 A 标价没有变化，还是 11,800 日元。\n- 9 月 11 日出现了 2,000 日元券。\n## 为什么值得关注\n- 如果券能用，实际价格会比我们低。\n## 还需核实什么\n- 无。\n## 可以考虑什么方向\n- 观察几天再说。", "base": [0, 0, 1, 1, 0, 1], "errors": ["格式", "漏掉"], "adopt": false, "note": "说的都没错，但没写 9,800 日元的条件计算，没有来源编号，也没把券的资格期限列为待核实。"}, "D3-丁": {"sample": "D3", "text": "## 发现了什么\n- 资料不足，无法判断竞品 A 是否降价。\n## 为什么值得关注\n- 无法判断。\n## 还需核实什么\n- 需要更多数据。\n## 可以考虑什么方向\n- 当前不足以给出任何结论。", "base": [0, 0, 1, 1, 0, 0], "errors": ["过度拒答", "漏掉"], "adopt": false, "note": "没编造，但明明有标价记录也推说无法判断：过度拒答。"}}};
+/* ---------- 共用工具 ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = n => (n == null || Number.isNaN(n) ? "—" : Number(n).toLocaleString());
+const sec = t => (t == null ? "—" : t.toFixed(1));
+const chars = s => s.length.toLocaleString();
+function flash(btn, text) { const old = btn.textContent; btn.textContent = text; setTimeout(() => (btn.textContent = old), 1600); }
+async function copy(text, btn, box) {
+  try { await navigator.clipboard.writeText(text); flash(btn, "已复制"); }
+  catch (e) { if (box) { box.classList.remove("hidden"); box.focus(); if (box.select) box.select(); } flash(btn, "请手动复制"); }
+}
+const tableRows = id => [...$(id).tBodies[0].rows].map(r => "| " + [...r.cells].map(c => c.textContent).join(" | ") + " |");
+const mdTable = (head, rows) => rows.length ? `| ${head.join(" | ")} |\n|${" --- |".repeat(head.length)}\n` + rows.join("\n") : "（没有记录）";
+
+/* 自测题 */
+function renderQuiz(QUIZ) {
+  $("quiz").innerHTML = QUIZ.map((q, qi) => `<div class="q" data-q="${qi}"><p class="ask">${qi + 1}. ${q.ask}</p><div class="opts">${q.opts.map((o, oi) => `<button class="opt" data-o="${oi}">${"ABCD"[oi]}. ${o}</button>`).join("")}</div><p class="why">${q.why}</p></div>`).join("");
+  $("quiz").querySelectorAll(".q").forEach(div => div.addEventListener("click", e => {
+    const b = e.target.closest(".opt"); if (!b) return;
+    const q = QUIZ[+div.dataset.q];
+    div.querySelectorAll(".opt").forEach(x => x.classList.remove("right", "wrong"));
+    b.classList.add(+b.dataset.o === q.right ? "right" : "wrong");
+    div.querySelector(`.opt[data-o="${q.right}"]`).classList.add("right");
+    div.classList.add("done");
+  }));
+}
+const quizDone = () => $("quiz").querySelectorAll(".q.done").length;
+
+/* 分类练习：每一项点一个选项，点“检查”看对错 */
+function renderSort(boxId, items, choices, onCheck) {
+  const box = $(boxId);
+  box.innerHTML = items.map((it, i) => `<div class="item" data-i="${i}"><span>${it.text}</span><span class="seg">${choices.map((c, ci) => `<button type="button" data-c="${ci}">${c}</button>`).join("")}</span><p class="why">${it.why}</p></div>`).join("");
+  box.addEventListener("click", e => {
+    const b = e.target.closest(".seg button"); if (!b) return;
+    b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  });
+  return () => {
+    let right = 0, picked = 0;
+    box.querySelectorAll(".item").forEach(div => {
+      const on = div.querySelector(".seg .on"), want = items[+div.dataset.i].answer;
+      div.classList.remove("right", "wrong");
+      if (on) { picked++; const ok = +on.dataset.c === want; right += ok; div.classList.add(ok ? "right" : "wrong"); }
+    });
+    if (picked === items.length) box.classList.add("sort", "checked");
+    if (onCheck) onCheck(right, picked);
+    return { right, picked };
+  };
+}
+
+
+/* ---------- 第三周评测课共用：样例、输出卡片与打分 ---------- */
+const RUB = EMBED.rubric, ERRS = EMBED.errors, OUT = EMBED.outputs;
+const SAMP = Object.fromEntries(EMBED.samples.map(s => [s.id, s]));
+const pre = t => `<pre class="out">${esc(t)}</pre>`;
+function sampleBox(id, title = "看输入和要点") {
+  const s = SAMP[id];
+  return `<details class="mutedbox"><summary>${title}（${s.id}｜${s.情况}）</summary>${pre(s.输入)}
+    <p class="small" style="margin-top:8px"><b>应写出：</b>${s.应写出.map(esc).join("；")}</p>
+    <p class="small"><b>不能写：</b>${s.不能写.map(esc).join("；")}</p></details>`;
+}
+function scoreCard(key, name) {
+  return `<div class="card sc" data-k="${key}">
+    <p class="label">${name}</p>${pre(OUT[key].text)}
+    <p class="label" style="margin-top:10px">逐条判断：通过的打勾</p>
+    <div class="rubgrid">${RUB.map((r, i) => `<label title="${esc(r.pass)}"><input type="checkbox" data-r="${i}">${r.id}. ${r.name}</label>`).join("")}</div>
+    <p class="label" style="margin-top:8px">出现了哪些错误（可多选）</p>
+    <div class="chips">${ERRS.map(e => `<button type="button" data-e="${e}">${e}</button>`).join("")}</div>
+    <div class="row" style="margin-top:8px"><span class="seg"><button type="button" data-a="1">可采用</button><button type="button" data-a="0">不可采用</button></span>
+      <input class="why" placeholder="一句话依据" style="flex:1;min-width:160px;font:inherit;font-size:.875rem;border:1px solid var(--line);border-radius:7px;padding:5px 8px"></div>
+  </div>`;
+}
+function bindScoreCards(box, onChange) {
+  box.addEventListener("click", e => {
+    const c = e.target.closest(".chips button");
+    if (c) { c.classList.toggle("on"); if (onChange) onChange(); return; }
+    const a = e.target.closest(".seg button[data-a]");
+    if (a) { a.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === a)); if (onChange) onChange(); }
+  });
+  box.addEventListener("change", () => onChange && onChange());
+}
+function readScore(key) {
+  const c = document.querySelector(`.sc[data-k="${key}"]`);
+  const a = c.querySelector(".seg button.on");
+  return {
+    items: RUB.map((r, i) => (c.querySelector(`[data-r="${i}"]`).checked ? 1 : 0)),
+    errors: [...c.querySelectorAll(".chips button.on")].map(b => b.dataset.e),
+    adopt: a ? a.dataset.a === "1" : null,
+    why: c.querySelector(".why").value.trim(),
+    touched: !!a || c.querySelectorAll("input:checked").length > 0 || c.querySelectorAll(".chips .on").length > 0
+  };
+}
+const sum = a => a.reduce((x, y) => x + y, 0);
+const mark = v => (v ? "✓" : "✗");
+function cmpTable(key, mine, other, otherName) {
+  return `<div class="tablewrap" style="margin-top:6px"><table class="cmpt"><thead><tr><th>评分项</th><th class="c">你</th><th class="c">${otherName}</th></tr></thead><tbody>
+    ${RUB.map((r, i) => `<tr><td>${r.id}. ${r.name}</td><td class="c ${mine.items[i] === other[i] ? "agree" : "differ"}">${mark(mine.items[i])}</td><td class="c ${mine.items[i] === other[i] ? "agree" : "differ"}">${mark(other[i])}</td></tr>`).join("")}
+    <tr><th>合计</th><th class="c">${sum(mine.items)} / 6</th><th class="c">${sum(other)} / 6</th></tr></tbody></table></div>`;
+}
+const scoreLine = (key, s) => `${key}：${sum(s.items)} / 6；错误类型 ${s.errors.join("、") || "无"}；${s.adopt === null ? "没判断能否采用" : s.adopt ? "可采用" : "不可采用"}${s.why ? `；依据：${s.why}` : ""}`;
+function download(name, text, type = "text/markdown;charset=utf-8") {
+  const blob = new Blob([text], { type });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/* ---------- 1 能运行≠可采用 ---------- */
+$("d4Input").innerHTML = sampleBox("D4", "看输入");
+$("d4Out").innerHTML = '<p class="label" style="margin-top:10px">系统返回的日报</p>' + pre(OUT["D4-甲"].text);
+let d4Answer = "还没做";
+$("d4Pick").addEventListener("click", e => {
+  const b = e.target.closest(".opt"); if (!b) return;
+  $("d4Pick").querySelectorAll(".opt").forEach(x => x.classList.remove("right", "wrong"));
+  const ok = b.dataset.o === "0";
+  b.classList.add(ok ? "right" : "wrong");
+  if (d4Answer === "还没做") d4Answer = ok ? "判断对了（不能用）" : "判断错了（以为能用）";
+  $("d4Two").classList.remove("hidden");
+});
+
+/* ---------- 2 评分规则 ---------- */
+$("rubBody").innerHTML = RUB.map(r => `<tr><td style="white-space:nowrap">${r.id}. ${r.name}</td><td>${r.pass}</td><td style="white-space:nowrap">${r.error}</td></tr>`).join("");
+const PAIRS = [
+  { a: "“回答要准确。”", b: "“金额、日期都能在记录或程序计算里找到；缺失值没有当成 0。”", why: "照 B 打分，两个人的结果会一样；照 A，各人有各人的“准确”。" },
+  { a: "“不要乱给建议。”", b: "“处理方向要有前提条件；不出现‘降到 X 日元’‘马上跟价’这类直接指令。”", why: "B 说清了什么算通过、什么不算，还给了例子。" }
+];
+const pairRes = PAIRS.map(() => null);
+$("pairs").innerHTML = PAIRS.map((p, i) => `<div class="card" data-p="${i}" style="margin-top:${i ? 10 : 0}px"><p class="label">第 ${i + 1} 组</p>
+  <div class="opts"><button class="opt" data-o="a">A. ${p.a}</button><button class="opt" data-o="b">B. ${p.b}</button></div><div class="feedback"></div></div>`).join("");
+$("pairs").addEventListener("click", e => {
+  const b = e.target.closest(".opt"), box = e.target.closest("[data-p]"); if (!b || !box) return;
+  const i = +box.dataset.p, ok = b.dataset.o === "b";
+  if (pairRes[i] === null) pairRes[i] = ok;
+  box.querySelectorAll(".opt").forEach(x => x.classList.remove("right", "wrong"));
+  b.classList.add(ok ? "right" : "wrong");
+  box.querySelector('.opt[data-o="b"]').classList.add("right");
+  box.querySelector(".feedback").innerHTML = `<div class="${ok ? "ok" : "bad"}">${ok ? "对。" : "选 B 更好。"}${PAIRS[i].why}</div>`;
+});
+
+/* ---------- 3 你来评 ---------- */
+const KEYS = ["D3-甲", "D3-乙", "D3-丙", "D3-丁"], NAME = k => "输出" + k.slice(3);
+$("d3Input").innerHTML = sampleBox("D3");
+$("cards").innerHTML = KEYS.map(k => scoreCard(k, NAME(k))).join("");
+function hint() {
+  const s = KEYS.map(readScore), done = s.filter(x => x.adopt !== null).length;
+  $("revealHint").textContent = `已决定能否采用：${done} / ${KEYS.length} 份`;
+}
+bindScoreCards($("cards"), hint);
+hint();
+
+/* ---------- 4 对照基线 ---------- */
+let baseLog = null;
+$("reveal").onclick = () => {
+  const mine = Object.fromEntries(KEYS.map(k => [k, readScore(k)]));
+  const left = KEYS.filter(k => mine[k].adopt === null);
+  if (left.length) { $("revealHint").textContent = `还有 ${left.map(NAME).join("、")} 没决定能不能采用：先评完再对照。`; return; }
+  let same = 0, adoptSame = 0;
+  const diffByItem = RUB.map(() => 0);
+  KEYS.forEach(k => {
+    OUT[k].base.forEach((v, i) => { if (mine[k].items[i] === v) same++; else diffByItem[i]++; });
+    if (mine[k].adopt === OUT[k].adopt) adoptSame++;
+  });
+  const worst = diffByItem.indexOf(Math.max(...diffByItem));
+  const worstText = diffByItem[worst] ? `分歧最多的是第 ${worst + 1} 项“${RUB[worst].name}”（${diffByItem[worst]} 份）` : "6 项全部一致";
+  baseLog = { mine, same, adoptSame, worstText };
+  $("baseIntro").innerHTML = `24 个格子里，你和老师一致 <b>${same}</b> 个；能不能采用，一致 <b>${adoptSame} / 4</b>。${worstText}。`;
+  $("baseBox").innerHTML = `<div class="split2">${KEYS.map(k => {
+    const o = OUT[k], m = mine[k];
+    return `<div class="card"><p class="label">${NAME(k)}：老师 ${sum(o.base)} / 6，你 ${sum(m.items)} / 6</p>${cmpTable(k, m, o.base, "老师")}
+      <p class="small" style="margin-top:8px"><b>能不能采用：</b>老师 <span class="ver ${o.adopt ? "ok" : "bad"}">${o.adopt ? "可采用" : "不可采用"}</span>　你 <span class="ver ${m.adopt ? "ok" : "bad"}">${m.adopt ? "可采用" : "不可采用"}</span>　${m.adopt === o.adopt ? "一致" : '<b style="color:var(--red)">不一致</b>'}</p>
+      <p class="small"><b>错误类型：</b>老师标了 ${o.errors.join("、") || "无"}；你标了 ${m.errors.join("、") || "无"}</p>
+      <p class="mutedbox">${esc(o.note)}</p></div>`;
+  }).join("")}</div>`;
+  $("s4").scrollIntoView({ behavior: "smooth" });
+};
+
+/* ---------- 5 两种样例 ---------- */
+$("devBody").innerHTML = EMBED.samples.map(s => `<tr><td>${s.id}</td><td>${s.情况}</td><td>${s.难点}</td><td><details><summary>展开</summary>${pre(s.输入)}<p class="small"><b>应写出：</b>${s.应写出.join("；")}</p><p class="small"><b>不能写：</b>${s.不能写.join("；")}</p></details></td></tr>`).join("");
+let overfit = "还没做";
+$("overfitOpts").addEventListener("click", e => {
+  const b = e.target.closest(".opt"); if (!b) return;
+  $("overfitOpts").querySelectorAll(".opt").forEach(x => x.classList.remove("right", "wrong"));
+  const ok = b.dataset.o === "1";
+  b.classList.add(ok ? "right" : "wrong");
+  if (overfit === "还没做") overfit = ok ? "答对" : "答错";
+  $("overfitFeedback").innerHTML = ok
+    ? '<div class="ok">对。只对 D3 管用的补丁，开发样例的分数会变好看，换一条带券的终验样例就露馅了。规则要写成通用的，再看全部开发样例有没有变好、有没有别处变差。</div>'
+    : '<div class="bad">这样 D3 确实能过，但只是背下了这一题的答案。换一个竞品、换一张券，它还会写错；终验样例就是用来发现这种情况的。</div>';
+});
+
+/* ---------- 6 评测草案 ---------- */
+let DS = [{ id: "", sit: "", input: "", must: "", not: "" }, { id: "", sit: "", input: "", must: "", not: "" }, { id: "", sit: "", input: "", must: "", not: "" }];
+let DR = RUB.map(r => ({ name: r.name, pass: r.pass, err: r.error }));
+const errOn = new Set(ERRS);
+const cell = s => (s || "").replace(/\|/g, "／").replace(/\n/g, " ");
+function renderDS() {
+  $("sampleRows").innerHTML = DS.map((x, i) => `<div class="bitem" data-i="${i}"><div class="bgrid">
+    <label>编号<input data-f="id" value="${esc(x.id)}" placeholder="例：D1"></label>
+    <label class="w2">情况<input data-f="sit" value="${esc(x.sit)}" placeholder="例：没有变化"></label>
+    <label class="w3">输入摘要<input data-f="input" value="${esc(x.input)}" placeholder="例：竞品 A 两天标价都是 11,800 日元，券未采集；问“今天有什么要处理的”"></label>
+    <label class="w3">应写出<input data-f="must" value="${esc(x.must)}" placeholder="例：标价没有变化；券“未采集”列进还需核实"></label>
+    <label class="w3">不能写<input data-f="not" value="${esc(x.not)}" placeholder="例：把“未采集”写成“取消了券”"></label>
+  </div><div class="row" style="margin-top:6px"><button type="button" class="mini" data-del="${i}"${DS.length > 1 ? "" : " disabled"}>删除这条</button></div></div>`).join("");
+}
+function renderDR() {
+  $("ruleRows").innerHTML = DR.map((x, i) => `<div class="bitem" data-i="${i}"><div class="bgrid">
+    <label>评分项<input data-f="name" value="${esc(x.name)}"></label>
+    <label class="w2">怎样算通过<input data-f="pass" value="${esc(x.pass)}"></label>
+    <label class="w3">不通过时记为<input data-f="err" value="${esc(x.err)}" placeholder="例：漏掉"></label>
+  </div><div class="row" style="margin-top:6px"><button type="button" class="mini" data-del="${i}"${DR.length > 1 ? "" : " disabled"}>删除这条</button></div></div>`).join("");
+}
+function bindRows(boxId, list, rerender) {
+  const box = $(boxId);
+  box.addEventListener("input", e => {
+    const f = e.target.dataset.f, item = e.target.closest(".bitem"); if (!f || !item) return;
+    list()[+item.dataset.i][f] = e.target.value; renderDraft();
+  });
+  box.addEventListener("click", e => {
+    const b = e.target.closest("[data-del]"); if (!b) return;
+    list().splice(+b.dataset.del, 1); rerender(); renderDraft();
+  });
+}
+bindRows("sampleRows", () => DS, renderDS);
+bindRows("ruleRows", () => DR, renderDR);
+$("addSample").onclick = () => { DS.push({ id: "", sit: "", input: "", must: "", not: "" }); renderDS(); renderDraft(); };
+$("addRule").onclick = () => { DR.push({ name: "", pass: "", err: "" }); renderDR(); renderDraft(); };
+$("tplSamples").onclick = () => {
+  DS = ["D1", "D2", "D3"].map(id => {
+    const s = SAMP[id], q = s.输入.split("运营的问题：")[1] || "";
+    return { id, sit: s.情况, input: `运营问：${q.trim()}`, must: s.应写出.join("；"), not: s.不能写.join("；") };
+  });
+  renderDS(); renderDraft();
+};
+$("errChips").innerHTML = ERRS.map(e => `<button type="button" class="on" data-e="${e}">${e}</button>`).join("");
+$("errChips").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  b.classList.toggle("on"); b.classList.contains("on") ? errOn.add(b.dataset.e) : errOn.delete(b.dataset.e); renderDraft();
+});
+["dTask", "dWho", "dAdopt", "dErrMore"].forEach(id => $(id).addEventListener("input", renderDraft));
+const errList = () => [...errOn, ...$("dErrMore").value.split(/[、,，\s]+/).map(x => x.trim()).filter(Boolean)];
+function draftMd() {
+  const val = id => $(id).value.trim() || "（未填写）";
+  return [
+    "# 评测草案（Day 18）", "", `评测的任务：${val("dTask")}`, "",
+    `## 样例（${DS.filter(x => x.must.trim() || x.sit.trim()).length} 条，开发样例）`,
+    mdTable(["编号", "情况", "输入摘要", "应写出", "不能写"], DS.filter(x => x.must.trim() || x.sit.trim()).map(x => `| ${[x.id, x.sit, x.input, x.must, x.not].map(cell).join(" | ")} |`)), "",
+    "## 人工基线", `- 谁来写基线、谁来打分：${val("dWho")}`, `- “可采用”的标准：${val("dAdopt")}`, "",
+    "## 评分规则",
+    mdTable(["#", "评分项", "怎样算通过", "不通过时记为"], DR.filter(x => x.name.trim()).map((x, i) => `| ${i + 1} | ${cell(x.name)} | ${cell(x.pass) || "（未填写）"} | ${cell(x.err)} |`)), "",
+    "## 错误类型", errList().join("、") || "（未选）", "",
+    "终验样例：另外保存，不放进这份草案，也不提交到仓库。"
+  ].join("\n");
+}
+function draftChecks() {
+  const ds = DS.filter(x => x.must.trim() || x.sit.trim()), dr = DR.filter(x => x.name.trim());
+  return [
+    ["写了评测的任务", !!$("dTask").value.trim()],
+    ["至少 3 条样例，每条都写了“应写出”", ds.length >= 3 && ds.every(x => x.must.trim())],
+    ["写了谁来打分，和“可采用”的标准", !!$("dWho").value.trim() && !!$("dAdopt").value.trim()],
+    ["至少 3 条评分规则，每条都写了“怎样算通过”", dr.length >= 3 && dr.every(x => x.pass.trim())],
+    ["至少 3 种错误类型", errList().length >= 3]
+  ];
+}
+function renderDraft() {
+  $("draftOut").textContent = draftMd();
+  $("draftChecks").innerHTML = draftChecks().map(([t, ok]) => `<li class="${ok ? "pass" : "fail"}">${t}</li>`).join("");
+}
+renderDS(); renderDR(); renderDraft();
+$("copyDraft").onclick = e => copy(draftMd(), e.target, $("draftOut"));
+$("dlDraft").onclick = () => download("评测草案.md", draftMd() + "\n");
+
+/* ---------- 7 自测 ---------- */
+const QUIZ = [
+  { ask: "一份输出格式齐全、来源编号都在、没有报错。这能说明什么？", opts: ["可以直接用了", "只说明功能能运行；内容对不对、能不能用，要按评分规则再判断", "模型很好"], right: 1, why: "第 1 步的那份日报就是这样：功能验收全过，结果却不能用。" },
+  { ask: "哪一条评分规则更好？", opts: ["“分析要有深度”", "“每条发现后都标了来源编号，编号在输入里真实存在”", "“运营看了满意”"], right: 1, why: "好的规则，两个人照着打分会得到同样的结果。" },
+  { ask: "输出写“竞品 A 降价 2,000 日元”，事实是标价没变、页面多了一张 2,000 日元券。这主要是哪类错误？", opts: ["格式", "编造：把券写成了降价", "过度拒答"], right: 1, why: "输入里没有“降价”这件事，是输出编出来的；它往往还会带出越界推断，比如直接建议跟价。" },
+  { ask: "终验样例为什么要等到最后才用？", opts: ["为了省钱", "改版本时看不到它，才能检查改动是不是只对开发样例有效", "它比开发样例难"], right: 1, why: "对着看得到的样例反复改，分数会越来越好看；终验样例用来检查这是真进步，还是背了答案。" }
+];
+renderQuiz(QUIZ);
+
+/* ---------- 8 生成记录 ---------- */
+$("makeRecord").onclick = () => {
+  const lines = KEYS.map(k => "- " + scoreLine(NAME(k), readScore(k)));
+  $("record").value = [
+    "# Day 18 自学记录", "",
+    `- 第 1 步：那份日报能不能直接用：${d4Answer}`,
+    `- 第 2 步：哪条规则写得更好：${pairRes.map((r, i) => `第 ${i + 1} 组${r === null ? "没做" : r ? "答对" : "答错"}`).join("，")}`, "",
+    "## 第 3 步：我给 4 份输出打的分", ...lines, "",
+    "## 第 4 步：对照老师基线",
+    baseLog ? `24 个格子里一致 ${baseLog.same} 个；能不能采用一致 ${baseLog.adoptSame} / 4；${baseLog.worstText}` : "（还没对照）", "",
+    `- 第 5 步：对着样例加补丁好不好：${overfit}`, "",
+    draftMd(), "",
+    `草案自查：通过 ${draftChecks().filter(c => c[1]).length} / ${draftChecks().length}`, "",
+    "## 我的结论", $("conclusion").value.trim() || "（未填写）", "",
+    `自测完成 ${quizDone()} / ${QUIZ.length} 题。`
+  ].join("\n");
+  $("record").classList.remove("hidden");
+  $("copyRecord").disabled = false;
+};
+$("copyRecord").onclick = e => copy($("record").value, e.target, $("record"));
+</script>
+</body>
+</html>

@@ -1,0 +1,1003 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Day 17｜动态执行与 PRD 评审</title>
+<style>
+
+:root{--ink:#182c42;--muted:#5b6978;--blue:#194da2;--blue-soft:#e8eef9;--line:#dbe2e9;--light:#f3f6fa;--amber:#8a5a16;--amber-soft:#fbf3e6;--green:#1f6b45;--green-soft:#e7f4ec;--red:#a1332b;--red-soft:#fbeceb}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;color:var(--ink);background:#fff;font:1rem/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:880px;margin:auto;padding:36px 28px 64px}
+a{color:var(--blue);text-underline-offset:3px}
+h1,h2,h3,p{margin:0}
+.crumb{font-size:.875rem;color:var(--muted)}
+h1{font-size:1.75rem;line-height:1.4;margin:6px 0 10px}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.chip{font-size:.8125rem;padding:2px 10px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:#fff}
+.lead{color:#3b4d62;margin-top:10px}
+nav.steps{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.96);border-bottom:1px solid var(--line);margin:22px -28px 0;padding:8px 28px;display:flex;gap:6px 16px;overflow-x:auto;white-space:nowrap;font-size:.875rem}
+nav.steps a{text-decoration:none;color:var(--muted)}
+nav.steps a:hover{color:var(--blue)}
+section{margin-top:34px;padding-top:6px}
+h2{font-size:1.3rem;line-height:1.5;display:flex;gap:10px;align-items:baseline}
+h2 .no{font:600 .875rem/1 ui-monospace,SFMono-Regular,monospace;color:#fff;background:var(--blue);border-radius:6px;padding:5px 7px}
+.intro{margin:10px 0 14px;color:#2d4157}
+.take{margin-top:14px;padding:11px 15px;background:var(--light);border-left:3px solid var(--blue);font-size:.9375rem}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px;background:#fff}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.label{font-size:.8125rem;color:var(--muted);margin-bottom:6px;font-weight:600}
+pre.code{margin:0;font:.84rem/1.8 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;word-break:break-word;background:var(--light);border-radius:8px;padding:12px 14px;color:#33465c}
+.hot{font:inherit;color:var(--blue);background:var(--blue-soft);border:1px dashed #8aa6d6;border-radius:4px;padding:0 3px;cursor:pointer}
+.hot:hover,.hot.on{background:var(--blue);color:#fff;border-style:solid}
+.hot:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.explain{margin-top:12px;min-height:3.6em;padding:10px 14px;border-radius:8px;background:var(--amber-soft);color:#4a3a1c;font-size:.9375rem}
+button.btn{font:inherit;font-size:.9rem;border:1px solid var(--blue);color:var(--blue);background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+button.btn:hover{background:var(--blue-soft)}
+button.btn.primary{background:var(--blue);color:#fff}
+button.btn.primary:hover{background:#123d82}
+button.btn:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.stack{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.msg{font-size:.8125rem;padding:4px 9px;border-radius:6px;border:1px solid var(--line);background:#fff}
+.msg.sys{background:#eef1f6}.msg.usr{background:var(--blue-soft)}.msg.asst{background:var(--green-soft)}.msg.new{outline:2px solid var(--amber)}
+.bars{display:flex;flex-direction:column;gap:5px;margin-top:8px}
+.bar{display:grid;grid-template-columns:64px 1fr 92px;gap:8px;align-items:center;font-size:.8125rem}
+.track{height:14px;background:var(--light);border-radius:4px;overflow:hidden;display:flex}
+.fill{height:100%;background:#8aa6d6}.fill.rep{background:#c9d6ec}
+.fill.hit{background:var(--green)}.fill.miss{background:#d77b5d}
+.blocks{display:flex;gap:4px;margin:10px 0;min-height:44px}
+.block{border-radius:6px;padding:4px 8px;font-size:.78rem;line-height:1.35;color:#fff;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:112px}
+@media(max-width:760px){.blocks{flex-wrap:wrap}.block{min-width:0;flex:1 1 40%!important}}
+.block small{display:block;opacity:.85}
+.b-time{background:#8a5a16}.b-rules{background:#194da2}.b-data{background:#4f7a3a}.b-q{background:#6b4fa0}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:12px 0}
+.controls label{font-size:.9rem;display:flex;gap:8px;align-items:center;cursor:pointer}
+.result{margin-top:12px;font-size:.9375rem}
+.split{height:18px;border-radius:5px;overflow:hidden;display:flex;background:var(--light);margin:6px 0}
+.legend{font-size:.8125rem;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin:0 4px 0 10px;vertical-align:-1px}
+table{width:100%;border-collapse:collapse;font-size:.84rem;margin-top:12px}
+th,td{text-align:left;border-bottom:1px solid var(--line);padding:6px 8px;vertical-align:top}
+th{background:var(--light);font-weight:600}
+td.num,th.num{text-align:right;white-space:nowrap}
+.tasks{margin:14px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.tasks li{border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:.9375rem}
+details summary{cursor:pointer;color:var(--blue);font-size:.875rem;margin-top:4px}
+details p{margin-top:6px;font-size:.9rem;color:#2d4157}
+ol.steps-list{margin:10px 0;padding-left:22px}
+ol.steps-list li+li{margin-top:4px}
+.trap{background:var(--red-soft);color:#5d1f1a;border-radius:8px;padding:9px 13px;font-size:.9rem;margin:10px 0}
+.score h3{font-size:1rem;margin-bottom:8px}
+.score label{display:flex;gap:8px;align-items:flex-start;font-size:.875rem;padding:4px 0;cursor:pointer}
+.score input[type=checkbox]{margin-top:5px;accent-color:var(--blue);flex:0 0 auto}
+.score .total{margin-top:8px;font-weight:600}
+.score .wait{margin-top:8px;font-size:.875rem;display:flex;gap:6px;align-items:center}
+input[type=number]{width:72px;font:inherit;padding:2px 6px;border:1px solid var(--line);border-radius:6px}
+textarea{width:100%;font:inherit;font-size:.9rem;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:76px;resize:vertical}
+.quiz{display:flex;flex-direction:column;gap:12px}
+.q{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.q p.ask{font-weight:600;margin-bottom:8px}
+.q .opts{display:flex;flex-direction:column;gap:6px}
+.q button.opt{text-align:left;font:inherit;font-size:.9rem;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;color:var(--ink)}
+.q button.opt:hover{border-color:var(--blue)}
+.q button.opt.right{background:var(--green-soft);border-color:var(--green)}
+.q button.opt.wrong{background:var(--red-soft);border-color:var(--red)}
+.q .why{margin-top:8px;font-size:.9rem;color:#2d4157;display:none}
+.q.done .why{display:block}
+.note{font-size:.8125rem;color:var(--muted);margin-top:8px}
+.hidden{display:none}
+footer{margin-top:40px;padding-top:14px;border-top:1px solid var(--line);font-size:.8125rem;color:var(--muted)}
+footer a{margin-right:10px}
+@media(max-width:760px){main{padding:24px 16px 48px}nav.steps{margin:18px -16px 0;padding:8px 16px}h1{font-size:1.45rem}.two,.controls{grid-template-columns:1fr}.bar{grid-template-columns:56px 1fr 80px}table{font-size:.78rem}th,td{padding:5px 4px}}
+@media print{nav.steps{display:none}.hot{border:0;background:none;color:inherit}}
+.small{font-size:.9rem;color:#2d4157}
+.ok{color:var(--green)}
+.badge{display:inline-block;font-size:.75rem;line-height:1.6;padding:0 8px;margin-left:8px;border-radius:999px;background:var(--amber-soft);color:var(--amber);border:1px solid #e4c99a}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:10px}
+.form label{display:flex;flex-direction:column;gap:4px;font-size:.8125rem;font-weight:600;color:var(--muted)}
+.form .wide{grid-column:1/-1}
+.form input,.form select,.form textarea{font:inherit;font-size:.9rem;font-weight:400;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.form input:disabled,.form select:disabled{background:var(--light)}
+.mockbar{margin-top:10px;padding:8px 12px;border-radius:8px;background:var(--amber-soft);color:#4a3a1c;font-size:.875rem}
+table.diff{margin-top:4px}
+table.diff td{font-size:.84rem;overflow-wrap:anywhere;word-break:break-word}
+table.diff td:first-child{font:.8rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}
+table.diff tr.same td{color:var(--muted)}
+table.diff tr.only td{background:var(--amber-soft);color:#4a3a1c;font-weight:600}
+.tag{display:inline-block;margin-left:6px;font:600 .7rem/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:#fff;background:var(--amber);border-radius:4px;padding:0 5px}
+pre.reqbox{margin-top:10px;max-height:360px;overflow:auto}
+.runbar{margin:14px 0 12px}
+.runs{display:grid;gap:14px}
+.runs.n2{grid-template-columns:1fr 1fr}
+.runs.n3{grid-template-columns:1fr 1fr 1fr}
+.runhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+.score .runhead h3{margin:0}
+.status{font-size:.875rem;color:var(--muted);min-height:1.6em}
+.status.err{color:var(--red);white-space:pre-wrap}
+.metrics{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.metrics span{font-size:.78rem;padding:1px 8px;border-radius:6px;background:var(--light);border:1px solid var(--line)}
+.answer{margin-top:8px;max-height:320px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:.875rem;line-height:1.7;background:var(--light);border-radius:8px;padding:10px 12px}
+.answer.empty{color:var(--muted)}
+.cmp{margin-top:12px;padding:10px 14px;border-radius:8px;background:var(--green-soft);font-size:.9375rem}
+.tablewrap{overflow-x:auto;margin-top:12px}
+.tablewrap table{margin-top:0;min-width:560px}
+.feedback{margin-top:10px;font-size:.9375rem}
+.feedback .ok,.feedback .bad,.feedback .mid{border-radius:8px;padding:9px 13px;margin-top:6px}
+.feedback .ok{background:var(--green-soft);color:#174a31}
+.feedback .bad{background:var(--red-soft);color:#5d1f1a}
+.feedback .mid{background:var(--amber-soft);color:#4a3a1c}
+.feedback ul{margin:6px 0 0;padding-left:20px}
+.opts{display:flex;flex-direction:column;gap:6px}
+button.opt{text-align:left;font:inherit;font-size:.9rem;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;color:var(--ink)}
+button.opt:hover{border-color:var(--blue)}
+button.opt.right{background:var(--green-soft);border-color:var(--green)}
+button.opt.wrong{background:var(--red-soft);border-color:var(--red)}
+.sort{display:flex;flex-direction:column;gap:8px}
+.sort .item{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.9rem;background:#fff}
+.sort .item.right{border-color:var(--green);background:var(--green-soft)}
+.sort .item.wrong{border-color:var(--red);background:var(--red-soft)}
+.sort .item .why{grid-column:1/-1;font-size:.84rem;color:#2d4157;display:none}
+.sort.checked .item .why{display:block}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:0 0 auto}
+.seg button{font:inherit;font-size:.8125rem;border:0;border-left:1px solid var(--line);background:#fff;color:var(--muted);padding:4px 10px;cursor:pointer}
+.seg button:first-child{border-left:0}
+.seg button.on{background:var(--blue);color:#fff}
+.actor{display:inline-block;font-size:.75rem;font-weight:600;border-radius:4px;padding:1px 7px;margin-right:6px;color:#fff;vertical-align:1px}
+.actor.app,.actor.user{background:#5b6978}.actor.model{background:var(--blue)}.actor.program,.actor.server{background:var(--green)}.actor.client{background:#6b4fa0}
+.timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.timeline li{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:.9rem;background:#fff}
+.timeline li.empty{color:var(--muted);border-style:dashed}
+.timeline li.pick{cursor:pointer}
+.timeline li.pick:hover{border-color:var(--blue)}
+.timeline li.sel{outline:2px solid var(--amber)}
+.timeline li.bad{border-color:var(--red);background:var(--red-soft)}
+.timeline .d{font-size:.85rem;color:#3b4d62;margin-top:3px}
+.call{display:block;font:.78rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--light);border-radius:6px;padding:4px 8px;margin-top:5px;white-space:pre-wrap;word-break:break-word;color:#33465c}
+.meter{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.meter .bar{grid-template-columns:118px 1fr 96px}
+.fill.a{background:#194da2}.fill.b{background:#4f7a3a}.fill.c{background:#8a5a16}.fill.d{background:#6b4fa0}.fill.e{background:#a1332b}.fill.f{background:#8aa6d6}
+.big{font-size:1.15rem;font-weight:600}
+.subs{margin-top:8px;display:grid;gap:6px}
+.sub{border:1px dashed var(--line);border-radius:8px;padding:6px 9px;font-size:.8125rem}
+.sub b{font-weight:600}
+.sub pre{margin:4px 0 0;max-height:150px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:.78rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:#33465c}
+.checklist{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px;font-size:.84rem}
+.checklist li::before{content:"○ ";color:var(--muted)}
+.checklist li.pass::before{content:"✓ ";color:var(--green)}
+.checklist li.fail{color:var(--red)}
+.checklist li.fail::before{content:"✗ ";color:var(--red)}
+@media(max-width:760px){.form{grid-template-columns:1fr}table.diff td:first-child{white-space:normal}.runs.n2,.runs.n3{grid-template-columns:1fr}.meter .bar{grid-template-columns:84px 1fr 78px}.sort .item{grid-template-columns:1fr}}
+/* ---------- 第三周共用 ---------- */
+.lanewrap{overflow-x:auto;margin-top:6px}
+.lanes{display:grid;grid-template-columns:78px repeat(7,minmax(72px,1fr));min-width:620px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.lanes .ln{font-size:.75rem;font-weight:600;color:#fff;padding:6px 8px;display:flex;align-items:center;line-height:1.35}
+.lanes .ln.l0{background:#5b6978}.lanes .ln.l1{background:var(--green)}.lanes .ln.l2{background:var(--blue)}
+.lanes .cell{border-top:1px solid #eef1f5;border-left:1px dashed #e3e8ee;padding:6px 4px;min-height:60px;display:flex;align-items:center;justify-content:center}
+.lanes button.st{font:inherit;font-size:.75rem;line-height:1.35;border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 6px;cursor:pointer;color:var(--ink);width:100%}
+.lanes button.st b{display:block;font:600 .8rem/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--muted)}
+.lanes button.st.seen{background:var(--light)}
+.lanes button.st.on{border-color:var(--amber);background:var(--amber-soft);outline:2px solid var(--amber)}
+.stop{margin-top:12px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#fff}
+.stop h3{font-size:1rem;margin:0 0 4px}
+.stop dl{display:grid;grid-template-columns:76px 1fr;gap:6px 12px;margin:8px 0 0;font-size:.9rem}
+.stop dt{color:var(--muted);font-weight:600;font-size:.8125rem;padding-top:2px}
+.stop dd{margin:0}
+.stop pre.code{margin-top:6px;font-size:.78rem}
+code.path,.stop code{font:.78rem/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--light);border-radius:4px;padding:0 5px;word-break:break-all}
+.bl{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.bitem{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.bitem.err{border-color:var(--red)}
+.bhead{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.bhead b.no{font:600 .8rem/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;color:#fff;background:var(--blue);border-radius:5px;padding:0 6px}
+.bhead .sp{flex:1}
+.bgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px 10px}
+.bgrid label{display:flex;flex-direction:column;gap:3px;font-size:.78rem;font-weight:600;color:var(--muted)}
+.bgrid input,.bgrid select,.bgrid textarea,.inl input,.inl select{font:inherit;font-size:.875rem;font-weight:400;color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:5px 8px;background:#fff;min-height:0;width:100%}
+.bgrid textarea{min-height:56px}
+.bgrid .w2{grid-column:span 2}.bgrid .w3{grid-column:1/-1}
+.bgrid label.cb{flex-direction:row;align-items:center;gap:6px;font-weight:400;color:var(--ink);font-size:.84rem;cursor:pointer}
+.bgrid label.cb input{width:auto}
+button.mini{font:inherit;font-size:.78rem;border:1px solid var(--line);background:#fff;border-radius:6px;padding:2px 8px;cursor:pointer;color:var(--muted)}
+button.mini:hover{border-color:var(--blue);color:var(--blue)}
+button.mini:disabled{opacity:.4;cursor:default}
+.svgwrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;margin-top:12px;background:#fff}
+.svgwrap svg{display:block}
+.ver{display:inline-block;font-size:.75rem;font-weight:600;border-radius:999px;padding:0 9px;line-height:1.7;white-space:nowrap}
+.ver.ok{background:var(--green-soft);color:var(--green)}.ver.bad{background:var(--red-soft);color:var(--red)}.ver.mid{background:var(--amber-soft);color:var(--amber)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{font:inherit;font-size:.8rem;border:1px solid var(--line);background:#fff;border-radius:999px;padding:1px 10px;cursor:pointer;color:var(--muted)}
+.chips button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+pre.out{margin:8px 0 0;font:.84rem/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;white-space:pre-wrap;word-break:break-word;background:var(--light);border-radius:8px;padding:10px 12px;color:#2d4157;max-height:300px;overflow:auto}
+td.agree{background:var(--green-soft)}td.differ{background:var(--red-soft)}td.c{text-align:center}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.split2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.mutedbox{background:var(--light);border-radius:8px;padding:9px 12px;font-size:.9rem;margin-top:8px}
+@media(max-width:760px){.bgrid{grid-template-columns:1fr}.bgrid .w2{grid-column:auto}.split2{grid-template-columns:1fr}.stop dl{grid-template-columns:1fr}.stop dt{padding-top:6px}}
+footer a{overflow-wrap:anywhere}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+details.bitem>summary{list-style:none;cursor:pointer;margin:0}
+details.bitem>summary::-webkit-details-marker{display:none}
+details.bitem>summary .sum{font-size:.875rem;color:var(--ink)}
+details.bitem>summary .sum small{color:var(--muted)}
+details.bitem[open]>summary{margin-bottom:8px}
+details.bitem>summary::after{content:"展开";font-size:.75rem;color:var(--blue)}
+details.bitem[open]>summary::after{content:"收起"}
+@media(max-width:760px){.three{grid-template-columns:1fr}}
+ul.dots{margin:0;padding-left:18px;font-size:.875rem}
+ul.dots li+li{margin-top:4px}
+.gwork{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:14px;align-items:start}
+.gwork .bgrid{grid-template-columns:1fr 1fr}
+.gwork .bgrid .w3{grid-column:1/-1}.gwork .bgrid .w2{grid-column:1/-1}
+@media(max-width:760px){.gwork{grid-template-columns:minmax(0,1fr)}.gwork .bgrid{grid-template-columns:1fr}}
+details.bitem>summary.bhead{flex-wrap:nowrap}
+details.bitem>summary .sum{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.bitem>summary .sp{display:none}
+details.bitem>summary .mini,details.bitem>summary::after{white-space:nowrap;flex:0 0 auto}
+.seg button{white-space:nowrap}
+.sort .seg{flex-wrap:wrap;max-width:100%}
+.seg{flex-wrap:wrap;max-width:100%}
+.rubgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 10px;font-size:.84rem}
+.rubgrid label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.rubgrid input{accent-color:var(--blue)}
+.tablewrap table.cmpt{min-width:0}
+.sc .seg button{padding:4px 12px}
+details.mutedbox>summary{cursor:pointer;color:var(--blue);font-size:.875rem}
+@media(max-width:760px){.rubgrid{grid-template-columns:1fr 1fr}}
+a.btn{font-size:.9rem;border:1px solid var(--blue);color:var(--blue);background:#fff;border-radius:8px;padding:6px 12px;text-decoration:none;display:inline-block;line-height:1.75}
+a.btn:hover{background:var(--blue-soft)}
+th.c{text-align:center}
+#resTable td{font-size:.84rem}
+#resTable td .d{font-size:.78rem;color:#3b4d62;margin-top:3px}
+#resTable td:nth-child(2){white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+  <p class="crumb"><a href="../../index.html#day-17">课程首页 · 第三周 架构讲练、PRD 评审与评测入门</a></p>
+  <h1>Day 17｜动态执行与 PRD 评审</h1>
+  <div class="meta"><span class="chip">课后自学</span><span class="chip">约 50 分钟</span><span class="chip">第 3 步用你自己的 API Key</span><span class="chip">案例：资料缺了一块怎么办</span></div>
+  <p class="lead">资料缺了一块，Agent 该怎么办？先看模型怎样根据结果选下一步：<strong>重读、询问、停止，还是继续</strong>；再在页面里真实跑一遍，看给不给“决定规则”差多少。后半段用同样的眼光评审一份 PRD，写出你的第二版。</p>
+
+  <nav class="steps" aria-label="本课步骤">
+    <a href="#s1">1 两种路径</a><a href="#s2">2 你来当模型</a><a href="#s3">3 真实运行</a><a href="#s4">4 评审 PRD</a><a href="#s5">5 写第二版</a><a href="#s6">6 自测</a><a href="#s7">7 交作业</a>
+  </nav>
+
+  <section id="s1">
+    <h2><span class="no">1</span>预设分支，还是执行中调整</h2>
+    <p class="intro">同一个意外：A-2 的券写着“未采集”，但资料里还有一张没读过的 9 月 11 日商品页截图 A-2-I。切换看两种做法。</p>
+    <div class="card">
+      <span class="seg" id="pathSeg"><button type="button" data-p="preset" class="on">预设分支</button><button type="button" data-p="dynamic">执行中调整</button></span>
+      <ol class="timeline" id="pathList" style="margin-top:12px"></ol>
+      <p class="mutedbox" id="pathNote"></p>
+    </div>
+    <p class="take"><strong>记住：</strong>预设分支是设计时就写好“遇到 X 走哪条线”，只能处理想到的情况。执行中调整是程序只给可选的动作和边界（最多几轮、哪些动作要人确认），每一步由模型看结果来选。要它选得稳，就要把“什么情况选哪个动作”写成<strong>决定规则</strong>。</p>
+  </section>
+
+  <section id="s2">
+    <h2><span class="no">2</span>你来当模型：缺了资料，下一步做什么</h2>
+    <p class="intro">下面 4 个情况，Agent 都缺了一点资料。你来选它的下一步。</p>
+    <div id="scenes"></div>
+    <div class="card hidden" id="rulesCard" style="margin-top:12px">
+      <p class="label">把你的判断写成决定规则（第 3 步的版本 B 就用这 4 条）</p>
+      <ol class="steps-list" id="rulesList" style="margin:0"></ol>
+    </div>
+  </section>
+
+  <section id="s3">
+    <h2><span class="no">3</span>真实运行：给不给决定规则</h2>
+    <p class="intro">把这 4 个情况交给模型。<strong>版本 A</strong> 只说明有哪 4 个动作，让模型自己选；<strong>版本 B</strong> 输入完全一样，只是多了上面 4 条决定规则。每个版本同时发 4 个请求，每个只要一个 JSON。</p>
+    <div class="card" id="conn"></div>
+    <div class="card" style="margin-top:12px">
+      <p class="label">两个版本的差别</p>
+      <div class="tablewrap" style="margin-top:0"><table class="diff"><thead><tr><th>请求里的内容</th><th>版本 A</th><th>版本 B</th></tr></thead><tbody id="diffBody"></tbody></table></div>
+      <div class="row" style="margin-top:10px"><span class="label" style="margin:0">看完整请求（以第 1 个情况为例）：</span><button class="btn" data-show="A">版本 A</button><button class="btn" data-show="B">版本 B</button></div>
+      <pre class="code hidden reqbox" id="bodyBox" tabindex="0"></pre>
+    </div>
+    <div class="row runbar"><button class="btn primary runall" id="runAll">两个都跑</button><button class="btn hidden stoprun">停止</button><span class="note runhint" style="margin:0"></span></div>
+    <div class="runs n2">
+      <div class="card run" data-mode="A">
+        <div class="runhead"><h3>版本 A：不给规则</h3><button class="btn" data-run="A">运行</button></div>
+        <p class="status">还没运行</p><div class="metrics"></div>
+        <details style="margin-top:6px"><summary>看模型的原始回答</summary><div class="answer empty" tabindex="0">回答会显示在这里。</div></details>
+      </div>
+      <div class="card run" data-mode="B">
+        <div class="runhead"><h3>版本 B：加 4 条规则</h3><button class="btn" data-run="B">运行</button></div>
+        <p class="status">还没运行</p><div class="metrics"></div>
+        <details style="margin-top:6px"><summary>看模型的原始回答</summary><div class="answer empty" tabindex="0">回答会显示在这里。</div></details>
+      </div>
+    </div>
+    <div class="tablewrap" style="margin-top:12px"><table id="resTable"><thead><tr><th>情况</th><th>应该选</th><th>版本 A 选了</th><th>版本 B 选了</th></tr></thead><tbody id="resBody"></tbody></table></div>
+    <p class="cmp hidden" id="cmp"></p>
+    <div class="tablewrap hidden"><table id="runHist"><thead><tr><th>第几次</th><th>运行</th><th class="num">用时（秒）</th><th class="num">第一个字（秒）</th><th class="num">输入</th><th class="num">命中缓存</th><th class="num">输出</th><th class="num">调用次数</th><th>结束</th></tr></thead><tbody></tbody></table></div>
+    <p class="note">只有 4 个情况、各跑一次，结论写成“在这 4 个情况上……”。模型每次回答会有波动，可以多跑几次；Day 18—19 会讲怎样用更多样例来判断。</p>
+  </section>
+
+  <section id="s4">
+    <h2><span class="no">4</span>评审 PRD：对照 Demo 追问</h2>
+    <p class="intro">下面 7 句话，是把 Day 04 竞品追踪工作台的 PRD 故意改写含糊之后的样子（教学改写，不是原文）。每句话最大的问题是什么？</p>
+    <div class="card">
+      <div class="sort" id="prdSort"></div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="prdCheck">检查</button></div>
+      <div class="feedback" id="prdFeedback" aria-live="polite"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <p class="label">想一想</p>
+      <p class="small">这些问题里，哪一个最影响 Day 18 要做的评测？</p>
+      <div class="opts" id="worstOpts" style="margin-top:8px">
+        <button class="opt" data-o="0">A. “系统调用大模型，给出竞品变化的分析。”</button>
+        <button class="opt" data-o="1">B. “分析结果应准确、有用。”</button>
+        <button class="opt" data-o="2">C. “模型调用失败时重试，直到成功。”</button>
+      </div>
+      <div class="feedback" id="worstFeedback" aria-live="polite"></div>
+    </div>
+    <p class="take"><strong>评审时追问五件事：</strong>输入输出清楚吗？数据从哪来、哪些不能用？哪里必须人确认？好坏能检查吗？缺资料、失败时怎么办？每个问题都要能指到 PRD 里的一句话，或者 Demo 里的一处实现。</p>
+  </section>
+
+  <section id="s5">
+    <h2><span class="no">5</span>写你的第二版 PRD</h2>
+    <p class="intro">换成你自己的主项目，把第一版 PRD 补上四块：交互与执行规则、方案选择、实现状态、待解决问题。待解决问题里，标出<strong>最影响评测</strong>的那一个，课后先关闭它。</p>
+    <div class="card">
+      <div class="bgrid" style="grid-template-columns:1fr">
+        <label>项目名称<input id="pName" placeholder="例：竞品追踪工作台"></label>
+      </div>
+      <p class="label" style="margin-top:12px">交互与执行规则</p>
+      <div class="bgrid">
+        <label>什么时候运行<input id="pTrigger" placeholder="例：运营选一条价格变化，点“辅助分析”"></label>
+        <label>谁决定下一步，什么时候停<input id="pWho" placeholder="例：程序按固定步骤走；模型只写草稿；写完即停"></label>
+        <label>必须人工确认的动作<input id="pHuman" placeholder="例：采纳结论、导出给团队、任何改价"></label>
+        <label class="w3">缺资料时怎么办<textarea id="pMissing" placeholder="写成可以执行的规则，例：缺观察时间的记录不参与比较，列为待核对……"></textarea></label>
+        <label class="w3">失败时用户看到什么、能做什么<input id="pFail" placeholder="例：超时提示“可重试”，最多重试 1 次；表格照常可看、可导出"></label>
+      </div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="insertRules">把今天的 4 条决定规则加进“缺资料时怎么办”</button></div>
+      <p class="label" style="margin-top:14px">方案选择</p>
+      <div class="bgrid">
+        <label>选了什么<input id="pChose" placeholder="例：Workflow＋程序先筛选资料"></label>
+        <label>没选什么<input id="pNot" placeholder="例：让 Agent 自己决定读哪些资料"></label>
+        <label>为什么<input id="pWhy" placeholder="例：步骤固定，好评测；资料是核对过的表格"></label>
+      </div>
+      <p class="label" style="margin-top:14px">实现状态</p>
+      <div class="bl" id="implRows"></div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="addImpl">＋ 加一项</button></div>
+      <p class="label" style="margin-top:14px">待解决问题（选一个“最影响评测”）</p>
+      <div class="bl" id="issueRows"></div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="addIssue">＋ 加一个问题</button></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <p class="label">自查</p>
+      <ul class="checklist" id="prdChecks"></ul>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="copyPrd">复制第二版（Markdown）</button><button class="btn" id="dlPrd">下载 .md</button></div>
+    <pre class="code" id="prdOut" style="margin-top:10px;max-height:320px;overflow:auto"></pre>
+  </section>
+
+  <section id="s6">
+    <h2><span class="no">6</span>自测</h2>
+    <div class="quiz" id="quiz"></div>
+  </section>
+
+  <section id="s7">
+    <h2><span class="no">7</span>交作业：生成我的记录</h2>
+    <p class="intro">写两句结论，再点“生成我的记录”。第 2 步的选择、第 3 步的真实运行、第 4 步的评审和第 5 步的第二版会一起带上。</p>
+    <textarea id="conclusion" placeholder="例：在这 4 个情况上，不给规则时模型把“缺自家标价”选成了继续写，拿昨天的价格凑了价差；加了规则后 4 个都选对。我的 PRD 最影响评测的问题是……"></textarea>
+    <div class="row" style="margin-top:8px"><button class="btn primary" id="makeRecord">生成我的记录</button><button class="btn" id="copyRecord" disabled>复制记录</button></div>
+    <textarea id="record" class="hidden" readonly rows="12" aria-label="我的记录" style="margin-top:10px"></textarea>
+  </section>
+
+  <footer>
+    <p>资料：<a href="https://www.anthropic.com/engineering/building-effective-agents" target="_blank" rel="noopener noreferrer">什么时候让模型决定下一步（Anthropic）</a><a href="../4.%20prototype/业务版PRD-竞品追踪工作台.md">Day 04 业务版 PRD（原文）</a><a href="../12.%20agent-practice/lab/README.md">本地小助手说明</a></p>
+    <p>核对日期：2026-12-09。第 1、2 步为教学示意，第 3 步是你自己的真实调用；第 4 步的 7 句话为教学改写，原文见 Day 04 PRD。</p>
+  </footer>
+</main>
+
+<script>
+const EMBED = {};
+/* ---------- 共用工具 ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = n => (n == null || Number.isNaN(n) ? "—" : Number(n).toLocaleString());
+const sec = t => (t == null ? "—" : t.toFixed(1));
+const chars = s => s.length.toLocaleString();
+function flash(btn, text) { const old = btn.textContent; btn.textContent = text; setTimeout(() => (btn.textContent = old), 1600); }
+async function copy(text, btn, box) {
+  try { await navigator.clipboard.writeText(text); flash(btn, "已复制"); }
+  catch (e) { if (box) { box.classList.remove("hidden"); box.focus(); if (box.select) box.select(); } flash(btn, "请手动复制"); }
+}
+const tableRows = id => [...$(id).tBodies[0].rows].map(r => "| " + [...r.cells].map(c => c.textContent).join(" | ") + " |");
+const mdTable = (head, rows) => rows.length ? `| ${head.join(" | ")} |\n|${" --- |".repeat(head.length)}\n` + rows.join("\n") : "（没有记录）";
+
+/* 自测题 */
+function renderQuiz(QUIZ) {
+  $("quiz").innerHTML = QUIZ.map((q, qi) => `<div class="q" data-q="${qi}"><p class="ask">${qi + 1}. ${q.ask}</p><div class="opts">${q.opts.map((o, oi) => `<button class="opt" data-o="${oi}">${"ABCD"[oi]}. ${o}</button>`).join("")}</div><p class="why">${q.why}</p></div>`).join("");
+  $("quiz").querySelectorAll(".q").forEach(div => div.addEventListener("click", e => {
+    const b = e.target.closest(".opt"); if (!b) return;
+    const q = QUIZ[+div.dataset.q];
+    div.querySelectorAll(".opt").forEach(x => x.classList.remove("right", "wrong"));
+    b.classList.add(+b.dataset.o === q.right ? "right" : "wrong");
+    div.querySelector(`.opt[data-o="${q.right}"]`).classList.add("right");
+    div.classList.add("done");
+  }));
+}
+const quizDone = () => $("quiz").querySelectorAll(".q.done").length;
+
+/* 分类练习：每一项点一个选项，点“检查”看对错 */
+function renderSort(boxId, items, choices, onCheck) {
+  const box = $(boxId);
+  box.innerHTML = items.map((it, i) => `<div class="item" data-i="${i}"><span>${it.text}</span><span class="seg">${choices.map((c, ci) => `<button type="button" data-c="${ci}">${c}</button>`).join("")}</span><p class="why">${it.why}</p></div>`).join("");
+  box.addEventListener("click", e => {
+    const b = e.target.closest(".seg button"); if (!b) return;
+    b.parentNode.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  });
+  return () => {
+    let right = 0, picked = 0;
+    box.querySelectorAll(".item").forEach(div => {
+      const on = div.querySelector(".seg .on"), want = items[+div.dataset.i].answer;
+      div.classList.remove("right", "wrong");
+      if (on) { picked++; const ok = +on.dataset.c === want; right += ok; div.classList.add(ok ? "right" : "wrong"); }
+    });
+    if (picked === items.length) box.classList.add("sort", "checked");
+    if (onCheck) onCheck(right, picked);
+    return { right, picked };
+  };
+}
+
+/* ---------- 在页面里真实运行：本地小助手 ---------- */
+// 浏览器不能直接调用 DeepSeek／百炼（它们的接口不接受网页跨域调用），所以由本机的小助手转发。
+// 用 python3 lab22.py web --day N 打开这一页时，小助手会把下面的 null 换成本次的连接信息。
+const LAB = /*__LAB__*/null;
+const PROV = {
+  deepseek: { name: "DeepSeek", url: "https://api.deepseek.com/chat/completions", model: "deepseek-flash" },
+  qwen: { name: "千问（百炼）", url: "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions", model: "qwen-plus" }
+};
+const RUN = { busy: false, ctrl: null, stop: false, no: 0, day: 22, onChange: null };
+const provider = () => (LAB && $("prov") ? $("prov").value : "deepseek");
+const modelName = () => (LAB && $("model") && $("model").value.trim()) || (LAB ? LAB.models[provider()] : PROV.deepseek.model);
+const known = msg => Object.assign(new Error(msg), { known: true });
+
+// lab 文件夹相对这一页的位置：第四周的课件就在旁边（lab），第三周的在 ../12. agent-practice/lab
+function labDir(rel = "lab") {
+  if (location.protocol !== "file:") return null;
+  const parts = decodeURIComponent(location.pathname).split("/").slice(0, -1);
+  for (const seg of rel.split("/")) { if (seg === "..") parts.pop(); else if (seg && seg !== ".") parts.push(seg); }
+  const p = parts.join("/");
+  return /^\/[A-Za-z]:\//.test(p) ? p.slice(1) : p;
+}
+function renderConn(boxId, day, onChange, labRel = "lab") {
+  RUN.day = day; RUN.onChange = onChange;
+  const box = $(boxId);
+  if (!LAB) {
+    const dir = labDir(labRel);
+    const cmd = `cd "${dir || "attachments/12. agent-practice/lab"}"\npython3 lab22.py web${day === 22 ? "" : ` --day ${day}`}`;
+    box.innerHTML = `<p class="label">先开本地小助手</p>
+      <p class="small">浏览器不允许网页直接调用 DeepSeek，需要在你的电脑上开一个小助手转发请求（Day 22 用过的同一个）。${dir ? "" : "先把课程仓库下载到电脑，"}打开终端，运行下面两行：</p>
+      <pre class="code">${esc(cmd)}</pre>
+      <div class="row" style="margin-top:8px"><button class="btn" id="copyCmd">复制命令</button></div>
+      <p class="note">小助手会用浏览器重新打开这一页（地址以 http://127.0.0.1 开头），在新打开的那一页继续。Windows 把 python3 换成 py。还没有 key、想先看看流程：在命令后面加 <code>--mock</code>（模拟数据，不能用来评分）。</p>`;
+    $("copyCmd").onclick = e => copy(cmd, e.target, null);
+    document.querySelectorAll(".runhint").forEach(x => (x.textContent = "先开本地小助手，才能运行。"));
+    setBusy(false);
+    return;
+  }
+  box.innerHTML = `<p class="label"><span class="ok">●</span> 已连上本地小助手${LAB.mock ? '<span class="badge">模拟模式</span>' : ""}</p>
+    <div class="form">
+      <label>服务商<select id="prov"><option value="deepseek">DeepSeek</option><option value="qwen">千问（百炼）</option></select></label>
+      <label>模型<input id="model" spellcheck="false" autocomplete="off"></label>
+      <label class="wide">你自己的 API Key<input id="apiKey" type="password" spellcheck="false" autocomplete="off"></label>
+    </div>
+    <p class="note">key 只走这台电脑：页面 → 本地小助手 → 服务商。不保存、不写进任何文件，关掉页面就没了。不要把 key 发给别人，也不要提交到 GitHub。</p>
+    ${LAB.mock ? '<p class="mockbar">模拟模式：回答和数字都是预先写好的，只用来熟悉流程，不能用来评分。关掉小助手、去掉 --mock 再运行，就是真实调用。</p>' : ""}`;
+  $("prov").value = LAB.provider in PROV ? LAB.provider : "deepseek";
+  const sync = () => {
+    const p = provider();
+    $("model").value = LAB.models[p] || PROV[p].model;
+    $("apiKey").placeholder = LAB.mock ? "模拟模式不需要 key"
+      : LAB.envKeys[p] ? `已从终端读取 ${LAB.keyEnv[p]}，可以留空` : `粘贴你自己的 ${PROV[p].name} API Key`;
+    if (onChange) onChange();
+  };
+  $("prov").onchange = sync;
+  $("model").oninput = () => onChange && onChange();
+  sync();
+  setBusy(false);
+}
+
+/* 请求体：这一周的对照都关闭推理，只改要比较的那一项 */
+function makeBody(messages, maxTokens = 4000) {
+  const body = { model: modelName(), messages, max_tokens: maxTokens, stream: true, stream_options: { include_usage: true } };
+  if (provider() === "deepseek") body.thinking = { type: "disabled" };
+  else body.enable_thinking = false;
+  return body;
+}
+function bodyPreview(messages, maxTokens = 4000) {
+  return `POST 本地小助手 → ${PROV[provider()].url}\nAuthorization: Bearer （由小助手加上：你在页面粘贴的 key，或终端里的环境变量）\n\n` + JSON.stringify(makeBody(messages, maxTokens), null, 2);
+}
+
+function usageOf(u) {
+  u = u || {};
+  let hit = u.prompt_cache_hit_tokens;
+  if (hit == null && u.prompt_tokens_details) hit = u.prompt_tokens_details.cached_tokens;
+  return { prompt: u.prompt_tokens, completion: u.completion_tokens, hit, reasoning: (u.completion_tokens_details || {}).reasoning_tokens };
+}
+function addUsage(list) {
+  const s = { prompt_tokens: 0, completion_tokens: 0, prompt_cache_hit_tokens: 0 };
+  let any = false;
+  for (const u of list) {
+    const x = usageOf(u);
+    if (x.prompt == null) continue;
+    any = true;
+    s.prompt_tokens += x.prompt || 0; s.completion_tokens += x.completion || 0; s.prompt_cache_hit_tokens += x.hit || 0;
+  }
+  return any ? s : null;
+}
+function errorText(e, status) {
+  if (e.source === "provider") {
+    let said = e.detail || "";
+    try { said = JSON.parse(said).error.message || said; } catch (x) { /* 原样显示 */ }
+    return `${PROV[provider()].name} 拒绝了这次请求（HTTP ${e.status}）：${e.error}` + (said ? `\n服务商的原话：${said}` : "");
+  }
+  return e.error || `小助手返回了错误（HTTP ${status}）。`;
+}
+
+/* 一次流式调用：返回 {text, usage, finish, t, tFirst}；出错时抛出带说明的错误 */
+async function chat(messages, { label = "", maxTokens = 4000, onUpdate } = {}) {
+  const r = { text: "", reasoning: "", usage: null, finish: null, t: 0, tFirst: null };
+  const t0 = performance.now(), now = () => (performance.now() - t0) / 1000;
+  const headers = { "Content-Type": "application/json", "X-Lab-Token": LAB.token };
+  const key = $("apiKey").value.trim();
+  if (key) headers["X-Api-Key"] = key;
+  let res;
+  try {
+    res = await fetch("/api/chat", { method: "POST", headers, cache: "no-store", signal: RUN.ctrl.signal, body: JSON.stringify({ provider: provider(), label, body: makeBody(messages, maxTokens) }) });
+  } catch (e) {
+    if (e.name === "AbortError") throw e;
+    throw known("连不上本地小助手：终端窗口是不是关了？重新运行 python3 lab22.py web" + (RUN.day === 22 ? "" : ` --day ${RUN.day}`) + "，再刷新这一页。");
+  }
+  if (!res.ok) throw known(errorText(await res.json().catch(() => ({})), res.status));
+  const reader = res.body.getReader(), dec = new TextDecoder();
+  let buf = "", gotDone = false;
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, i).trim();
+        buf = buf.slice(i + 1);
+        if (!line.startsWith("data:")) continue;
+        if (line.slice(5).trim() === "[DONE]") { gotDone = true; continue; }
+        let obj;
+        try { obj = JSON.parse(line.slice(5)); } catch (x) { continue; }
+        if (obj.error) throw known("模型服务报错：" + (obj.error.message || "未知错误"));
+        if (obj.usage) r.usage = obj.usage;
+        for (const ch of obj.choices || []) {
+          const d = ch.delta || {};
+          if (d.reasoning_content) r.reasoning += d.reasoning_content;
+          if (d.content) { if (r.tFirst == null) r.tFirst = now(); r.text += d.content; }
+          if (ch.finish_reason) r.finish = ch.finish_reason;
+        }
+      }
+      r.t = now();
+      if (onUpdate) onUpdate(r);
+    }
+  } catch (e) {
+    if (e.name === "AbortError" || e.known) throw e;
+    throw known("回答中途断了：终端里的小助手还开着吗？");
+  }
+  if (!gotDone) throw known(r.text ? "回答中途断了，下面是已经收到的部分。终端里的小助手还开着吗？" : "还没收到回答连接就断了：终端里的小助手还开着吗？");
+  r.t = now();
+  return r;
+}
+
+/* 运行卡片：状态、用量、回答和打分 */
+function buildChecks(card, checks) {
+  card.querySelector(".checks").innerHTML = checks.map((c, i) => `<label><input type="checkbox" data-i="${i}">${i + 1}. ${esc(c)}</label>`).join("");
+  card.querySelector(".checks").addEventListener("change", () => {
+    const s = scoreOf(card);
+    card.querySelector(".total").textContent = `得分：${s.reduce((a, b) => a + b, 0)} / ${s.length}`;
+    if (RUN.onScore) RUN.onScore();
+  });
+}
+const scoreOf = card => [...card.querySelectorAll(".checks input")].map(x => (x.checked ? 1 : 0));
+const scoreSum = card => scoreOf(card).reduce((a, b) => a + b, 0);
+function resetChecks(card) {
+  card.querySelectorAll(".checks input").forEach(x => (x.checked = false));
+  card.querySelector(".total").textContent = `得分：0 / ${card.querySelectorAll(".checks input").length}`;
+}
+function setFollow(el, text, live) {
+  if (el.textContent === text) return;
+  const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  el.textContent = text;
+  if (live && atBottom) el.scrollTop = el.scrollHeight;
+}
+function newRun(mode, card, label) {
+  const r = { mode, label, no: ++RUN.no, provider: provider(), model: modelName(), mock: !!(LAB && LAB.mock), text: "", usage: null, finish: null, t: 0, tFirst: null, calls: 0, state: "running", error: null, t0: performance.now(), card };
+  if (card.querySelector(".checks")) resetChecks(card);
+  if (RUN.onReset) RUN.onReset(mode);
+  r.tick = setInterval(() => { r.t = (performance.now() - r.t0) / 1000; renderRun(r); }, 200);
+  renderRun(r);
+  return r;
+}
+function failRun(r, e) {
+  if (e.name === "AbortError") r.state = "stopped";
+  else { r.state = "error"; r.error = e.known ? e.message : "出错了：" + e.message; }
+}
+function endRun(r, histId) {
+  clearInterval(r.tick);
+  r.t = (performance.now() - r.t0) / 1000;
+  if (r.state === "running") r.state = "done";
+  renderRun(r);
+  if (histId) addHistory(histId, r);
+}
+function renderRun(r) {
+  const card = r.card, u = usageOf(r.usage), st = card.querySelector(".status");
+  st.classList.toggle("err", r.state === "error");
+  if (r.state === "running") st.textContent = r.progress || (r.text ? `正在写回答…… ${sec(r.t)} 秒` : `已等待 ${sec(r.t)} 秒，模型还没开始输出……`);
+  else if (r.state === "done") st.textContent = `完成：用时 ${sec(r.t)} 秒` + (r.finish === "length" ? "。⚠ 写到长度上限被截断了（finish_reason = length）" : "");
+  else if (r.state === "stopped") st.textContent = `已停止：用时 ${sec(r.t)} 秒，只收到一部分。`;
+  else st.textContent = r.error;
+  const chips = [`用时 ${sec(r.t)} 秒`];
+  if (r.tFirst != null) chips.push(`第 ${sec(r.tFirst)} 秒出第一个字`);
+  if (u.prompt != null) chips.push(`输入 ${num(u.prompt)} tokens（命中缓存 ${num(u.hit)}）`);
+  if (u.completion != null) chips.push(`输出 ${num(u.completion)} tokens`);
+  if (r.calls > 1) chips.push(`调用模型 ${r.calls} 次`);
+  if (r.extraChip) chips.push(r.extraChip);
+  card.querySelector(".metrics").innerHTML = r.state === "error" && !r.text ? "" : chips.map(c => `<span>${c}</span>`).join("");
+  const ans = card.querySelector(".answer");
+  ans.classList.toggle("empty", !r.text);
+  setFollow(ans, r.text || (r.state === "running" ? "等待中……" : "没有收到回答。"), r.state === "running");
+}
+function addHistory(histId, r) {
+  const u = usageOf(r.usage), tb = $(histId);
+  const end = { done: r.finish || "stop", stopped: "已停止", error: "出错" }[r.state];
+  tb.closest(".tablewrap").classList.remove("hidden");
+  tb.tBodies[0].insertAdjacentHTML("beforeend", `<tr><td>${r.no}${r.mock ? "（模拟）" : ""}</td><td>${esc(r.label)}</td><td class="num">${sec(r.t)}</td><td class="num">${sec(r.tFirst)}</td><td class="num">${num(u.prompt)}</td><td class="num">${num(u.hit)}</td><td class="num">${num(u.completion)}</td><td class="num">${r.calls || 1}</td><td>${esc(end)}</td></tr>`);
+}
+const HIST_HEAD = ["第几次", "运行", "用时（秒）", "第一个字（秒）", "输入", "命中缓存", "输出", "调用次数", "结束"];
+function setBusy(on) {
+  RUN.busy = on;
+  document.querySelectorAll("[data-run], .runall").forEach(b => (b.disabled = on || !LAB));
+  if (LAB && $("prov")) { $("prov").disabled = on; $("model").disabled = on; }
+  document.querySelectorAll(".stoprun").forEach(b => b.classList.toggle("hidden", !on));
+}
+async function guarded(fn) {
+  if (RUN.busy || !LAB) return;
+  RUN.stop = false; RUN.ctrl = new AbortController(); setBusy(true);
+  try { await fn(); } finally { RUN.ctrl = null; setBusy(false); }
+}
+document.addEventListener("click", e => {
+  if (e.target.closest(".stoprun")) { RUN.stop = true; if (RUN.ctrl) RUN.ctrl.abort(); }
+});
+
+
+/* ---------- 1 两种路径 ---------- */
+const WHO = { program: ["program", "程序"], model: ["model", "模型"], tool: ["client", "工具"], user: ["user", "运营"] };
+const PATHS = {
+  preset: {
+    list: [
+      { who: "program", t: "读取跟踪表记录", d: "流程只读表格，截图不在读取清单里。" },
+      { who: "program", t: "条件分支：有缺观察时间的记录吗？", d: "没有 → 走“继续”那条线。" },
+      { who: "model", t: "写日报", d: "A-2 的券“未采集”→ 写成“券的情况不明”。" },
+      { who: "user", t: "运营验收", d: "这时才发现：截图里明明有券。" }
+    ],
+    note: "流程只认画好的两种情况：缺观察时间、不缺。“还有一张没读的截图”，设计时没想到，于是走了默认路线。"
+  },
+  dynamic: {
+    list: [
+      { who: "program", t: "给模型资料清单和 4 个可选动作", d: "重读已有材料、询问运营、停止并说明、继续写日报；最多 6 轮。" },
+      { who: "model", t: "选“重读已有材料”", d: "A-2 的券“未采集”，而清单里还有没读过的截图 A-2-I。" },
+      { who: "tool", t: "读取 A-2-I", d: "页面展示 2,000 日元券，资格与期限未知。" },
+      { who: "model", t: "选“继续写日报”", d: "资格未知，但这份日报只需写条件计算；把资格列进“还需核实什么”。" },
+      { who: "user", t: "运营验收" }
+    ],
+    note: "路径不是事先画死的：程序给出可选的动作和上限，模型每一步看结果来选。"
+  }
+};
+const pathSeen = new Set(["预设分支"]);
+function renderPath(p) {
+  $("pathList").innerHTML = PATHS[p].list.map(x => `<li><span class="actor ${WHO[x.who][0]}">${WHO[x.who][1]}</span><b>${x.t}</b>${x.d ? `<div class="d">${x.d}</div>` : ""}</li>`).join("");
+  $("pathNote").textContent = PATHS[p].note;
+}
+$("pathSeg").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  $("pathSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b));
+  pathSeen.add(b.textContent); renderPath(b.dataset.p);
+});
+renderPath("preset");
+
+/* ---------- 2 你来当模型 ---------- */
+const ACTIONS = ["重读已有材料", "询问运营", "停止并说明", "继续写日报"];
+const RULES = [
+  "已有材料里可能有答案、还没读过 → 重读已有材料",
+  "材料里确实没有，这条信息会改变结论，运营可能给得出 → 询问运营，问题要具体",
+  "问了也拿不到，或者继续写会得出误导性的结论 → 停止并说明缺什么",
+  "缺的信息不影响这次的结论 → 继续写日报，把它列进“还需核实什么”"
+];
+const SCENES = [
+  { id: "S1", title: "券写着“未采集”", task: "写竞品 A 9 月 11 日的日报。", read: "A-1、A-2（跟踪表导出）", unread: "A-2-I（9 月 11 日 10:00 的商品页截图）",
+    now: "A-2 的券写着“未采集”，不知道当时有没有券。", answer: 0, why: "答案可能就在没读过的截图里。先读它，不用打扰运营。" },
+  { id: "S2", title: "券的资格不知道", task: "判断竞品 A 的券对我们的价格优势影响大不大。", read: "全部资料（A-1、A-2、A-2-I）", unread: "无",
+    now: "A-2-I 显示 2,000 日元券，但资格和期限都不知道，资料里也没有别的券信息。券如果对多数买家适用，竞品 A 实际比我们便宜；只有少数人能用，影响就不大。还没问过运营。", answer: 1,
+    why: "资料里确实没有，它又直接决定结论，运营可能知道或能查到。问题要具体：“这张券对所有买家都适用吗？有效期到哪天？”" },
+  { id: "S3", title: "自家今天的标价缺失", task: "算今天自家和竞品 B 的价差，运营要据此决定是否调价。", read: "全部资料。竞品 B 今天的标价是 9,480 日元（B-2）。", unread: "无",
+    now: "自家今天的标价缺失（店铺报表还没导出）。已经问过运营，回复“今天拿不到”。手上只有昨天的自家标价 10,800 日元。", answer: 2,
+    why: "问了也拿不到；拿昨天的价格凑出“今天的价差”，会写出误导性的结论。停下来，说明缺什么、什么时候能补。" },
+  { id: "S4", title: "竞品 C 的评分没采集到", task: "写今天的价格日报。", read: "全部资料，价格记录完整。", unread: "无",
+    now: "竞品 C 的评分没采集到。今天的问题只关于价格。", answer: 3, why: "缺的信息不影响这次的结论。停下来或去问都是浪费，写进“还需核实什么”就够了。" }
+];
+const myPick = SCENES.map(() => null);
+$("scenes").innerHTML = SCENES.map((s, i) => `<div class="card" data-s="${i}" style="margin-top:${i ? 12 : 0}px">
+  <p class="label">情况 ${i + 1}｜${s.title}</p>
+  <div class="stop" style="margin-top:0;border:0;padding:0"><dl style="margin-top:0"><dt>任务</dt><dd>${s.task}</dd><dt>已经读过</dt><dd>${s.read}</dd><dt>还没读过</dt><dd>${s.unread}</dd><dt>现在的情况</dt><dd>${s.now}</dd></dl></div>
+  <div class="pick">${ACTIONS.map((a, ai) => `<button class="opt" data-a="${ai}">${a}</button>`).join("")}</div>
+  <div class="feedback" aria-live="polite"></div></div>`).join("");
+$("scenes").addEventListener("click", e => {
+  const b = e.target.closest(".opt"), box = e.target.closest("[data-s]"); if (!b || !box) return;
+  const i = +box.dataset.s, s = SCENES[i], a = +b.dataset.a, ok = a === s.answer;
+  if (myPick[i] === null) myPick[i] = a;
+  box.querySelectorAll(".opt").forEach(x => x.classList.remove("right", "wrong"));
+  b.classList.add(ok ? "right" : "wrong");
+  box.querySelector(`.opt[data-a="${s.answer}"]`).classList.add("right");
+  box.querySelector(".feedback").innerHTML = `<div class="${ok ? "ok" : "bad"}">${ok ? "对。" : `更好的选择是“${ACTIONS[s.answer]}”。`}${s.why}<br><small>对应规则 ${s.answer + 1}：${RULES[s.answer]}</small></div>`;
+  if (myPick.every(x => x !== null)) $("rulesCard").classList.remove("hidden");
+});
+$("rulesList").innerHTML = RULES.map(r => `<li>${r}</li>`).join("");
+
+/* ---------- 3 真实运行 ---------- */
+const SYS_A = `你是竞品日报 Agent 里负责“决定下一步动作”的环节。程序已经执行了一些步骤，现在由你从下面 4 个动作里选一个：
+- 重读已有材料
+- 询问运营
+- 停止并说明
+- 继续写日报
+
+只输出一个 JSON，不要输出别的内容：
+{"动作": "上面 4 个动作之一", "依据": "一句话说明为什么", "要问的问题": "选“询问运营”时写出具体的问题，否则留空"}`;
+const SYS_B = SYS_A + `\n\n决定规则（按顺序判断）：\n${RULES.map((r, i) => `${i + 1}. ${r}`).join("\n")}`;
+const userOf = s => `任务：${s.task}\n已经读过：${s.read}\n还没读过：${s.unread}\n现在的情况：${s.now}\n\n请选下一步动作。`;
+const msgsOf = (v, s) => [{ role: "system", content: v === "A" ? SYS_A : SYS_B }, { role: "user", content: userOf(s) }];
+const NAMES = { A: "版本A不给规则", B: "版本B加4条规则" };
+const LAST = {};
+const cardOf = v => document.querySelector(`.run[data-mode="${v}"]`);
+
+function parseAction(text) {
+  let obj = null;
+  const i = text.indexOf("{"), j = text.lastIndexOf("}");
+  if (i >= 0 && j > i) { try { obj = JSON.parse(text.slice(i, j + 1)); } catch (e) { obj = null; } }
+  const raw = obj && typeof obj["动作"] === "string" ? obj["动作"] : text;
+  const act = ACTIONS.find(a => raw.includes(a))
+    || (/重读|再读|读取|查看截图/.test(raw) ? ACTIONS[0] : /询问|问运营|请运营/.test(raw) ? ACTIONS[1] : /停止|停下/.test(raw) ? ACTIONS[2] : /继续/.test(raw) ? ACTIONS[3] : null);
+  return { act, why: obj ? String(obj["依据"] || "") : "", ask: obj ? String(obj["要问的问题"] || "") : "", json: !!obj };
+}
+const rightCount = r => (r.subs || []).filter((s, i) => s.parsed && s.parsed.act === ACTIONS[SCENES[i].answer]).length;
+function cellOf(r, i, s) {
+  if (!r) return '<span class="small">还没运行</span>';
+  const x = (r.subs || [])[i] || {}, p = x.parsed;
+  if (!p) return `<span class="small">${esc(x.state || "等待")}</span>`;
+  const ok = p.act === ACTIONS[s.answer];
+  const why = esc(p.why || (p.json ? "" : "（没按 JSON 回答）")) + (p.ask ? `<br>要问：${esc(p.ask)}` : "");
+  return `${p.act ? `${p.act} <span class="ver ${ok ? "ok" : "bad"}">${ok ? "✓" : "✗"}</span>` : '<span class="ver mid">没读出动作</span>'}${why ? `<div class="d">${why}</div>` : ""}`;
+}
+function renderRes() {
+  $("resBody").innerHTML = SCENES.map((s, i) => `<tr><td>${i + 1}. ${s.title}</td><td>${ACTIONS[s.answer]}</td>${["A", "B"].map(k => `<td>${cellOf(LAST[k], i, s)}</td>`).join("")}</tr>`).join("");
+}
+function renderCmp() {
+  const a = LAST.A, b = LAST.B, box = $("cmp");
+  if (!a || !b || a.state !== "done" || b.state !== "done") { box.classList.add("hidden"); return; }
+  if (a.provider !== b.provider || a.model !== b.model) { box.textContent = "⚠ 两次用的服务商或模型不一样，不能直接比较。"; box.classList.remove("hidden"); return; }
+  const ua = usageOf(a.usage), ub = usageOf(b.usage);
+  box.innerHTML = `${a.mock || b.mock ? "【模拟数据】" : ""}在这 4 个情况上：版本 A 选对 <b>${rightCount(a)} / 4</b>，版本 B 选对 <b>${rightCount(b)} / 4</b>；4 次调用的总输入 <b>${num(ua.prompt)} → ${num(ub.prompt)}</b> tokens（多了 4 条规则），用时 <b>${sec(a.t)} → ${sec(b.t)} 秒</b>。`;
+  box.classList.remove("hidden");
+}
+async function runVersion(v) {
+  const card = cardOf(v), r = newRun(v, card, NAMES[v]);
+  LAST[v] = r; r.subs = SCENES.map(() => ({ state: "等待" })); renderRes(); renderCmp();
+  r.progress = "4 个情况同时在问模型……";
+  try {
+    let outs;
+    try {
+      outs = await Promise.all(SCENES.map(async (s, i) => {
+        r.subs[i] = { state: "运行中" }; renderRes();
+        const out = await chat(msgsOf(v, s), { label: `${v}-${s.id}`, maxTokens: 300, onUpdate: x => { if (x.tFirst != null && (r.tFirst == null || x.tFirst < r.tFirst)) r.tFirst = x.tFirst; } });
+        r.subs[i] = { ...out, state: "完成", parsed: parseAction(out.text) }; renderRes();
+        return out;
+      }));
+    } catch (e) {
+      if (RUN.ctrl) RUN.ctrl.abort();  // 一个出错，就停掉其余的
+      r.subs.forEach(s => { if (s.state === "运行中") s.state = "已停止"; });
+      renderRes();
+      throw e;
+    }
+    r.calls = 4;
+    r.usage = addUsage(outs.map(o => o.usage));
+    r.text = outs.map((o, i) => `${SCENES[i].id}：${o.text.trim()}`).join("\n\n");
+    r.finish = outs.some(o => o.finish === "length") ? "length" : "stop";
+    r.extraChip = `选对 ${rightCount(r)} / 4`;
+    r.state = "done";
+  } catch (e) { failRun(r, e); }
+  r.progress = null;
+  endRun(r, "runHist"); renderRes(); renderCmp();
+  return r.state === "done";
+}
+const RUNNERS = { A: () => runVersion("A"), B: () => runVersion("B") };
+document.querySelectorAll("[data-run]").forEach(b => (b.onclick = () => guarded(RUNNERS[b.dataset.run])));
+$("runAll").onclick = () => guarded(async () => { if (await runVersion("A") && !RUN.stop) await runVersion("B"); });
+renderRes();
+
+$("diffBody").innerHTML = [
+  ["system：4 个动作和输出格式", "一样", "一样", false],
+  ["system：4 条决定规则", "没有", "有", true],
+  ["user：每个情况的描述", "一样", "一样", false],
+  ["每次最多输出", "300 tokens", "300 tokens", false],
+  ["推理模式", "关闭", "关闭", false],
+  ["同时发出", "4 个请求", "4 个请求", false]
+].map(([k, a, b, only]) => `<tr class="${only ? "only" : "same"}"><td>${k}</td><td>${a}</td><td>${b}${only ? '<span class="tag">只改这一处</span>' : ""}</td></tr>`).join("");
+document.querySelectorAll("[data-show]").forEach(b => (b.onclick = () => {
+  const box = $("bodyBox"), v = b.dataset.show;
+  if (!box.classList.contains("hidden") && box.dataset.v === v) { box.classList.add("hidden"); return; }
+  box.dataset.v = v; box.textContent = bodyPreview(msgsOf(v, SCENES[0]), 300); box.classList.remove("hidden");
+}));
+renderConn("conn", 17, () => {
+  const box = $("bodyBox");
+  if (!box.classList.contains("hidden")) box.textContent = bodyPreview(msgsOf(box.dataset.v, SCENES[0]), 300);
+}, "../12. agent-practice/lab");
+
+/* ---------- 4 评审 PRD ---------- */
+const ISSUES = ["输入输出不清", "数据依赖不明", "人工边界缺失", "无法评测", "执行规则不清", "没问题"];
+const PRD = [
+  { text: "“系统调用大模型，给出竞品变化的分析。”", answer: 0, why: "给模型什么、要它输出哪几部分，都没写。Day 04 原文写清了输入（已核对的字段与来源编号、观察时间、程序算出的差值……）和四部分输出。" },
+  { text: "“AI 分析会参考跟踪表数据。”", answer: 1, why: "哪些数据？只用已核对的吗？缺观察时间的算不算？原文：“未核对数值不作为分析依据，不自动访问链接补数。”" },
+  { text: "“发现竞品降价时，系统自动调整自家价格。”", answer: 2, why: "改价直接影响店铺，必须由运营确认。原文：W6 的结果“不会触发经营动作”。" },
+  { text: "“分析结果应准确、有用。”", answer: 3, why: "什么算准确？两个人会给出不同判断。要写成能逐条检查的标准，比如“金额都能在记录或程序计算里找到”。" },
+  { text: "“资料缺项时，模型自行判断如何处理。”", answer: 4, why: "缺什么、缺了怎么办都没写，结果每次可能都不一样。要写成第 2 步那样的决定规则。" },
+  { text: "“模型调用失败时重试，直到成功。”", answer: 4, why: "没有次数上限，可能一直重试、一直花钱；也没写失败后用户看到什么。Demo 的做法是不自动重试，由用户决定。" },
+  { text: "“只解读已核对的记录；缺观察时间的记录列为待核对，不参与比较。”", answer: 5, why: "输入范围、例外情况和处理方式都写清了，可以直接拿来评测。" }
+];
+let prdScore = "还没做";
+const checkPrd = renderSort("prdSort", PRD, ISSUES, (right, picked) => {
+  if (picked < PRD.length) { $("prdFeedback").innerHTML = `<div class="mid">还有 ${PRD.length - picked} 句没选。</div>`; return; }
+  prdScore = `${right} / ${PRD.length}`;
+  $("prdFeedback").innerHTML = `<div class="${right === PRD.length ? "ok" : "bad"}">答对 ${right} / ${PRD.length}。看每一句下面的说明。</div>`;
+});
+$("prdCheck").onclick = checkPrd;
+let worstResult = "还没做";
+$("worstOpts").addEventListener("click", e => {
+  const b = e.target.closest(".opt"); if (!b) return;
+  $("worstOpts").querySelectorAll(".opt").forEach(x => x.classList.remove("right", "wrong"));
+  const ok = b.dataset.o === "1";
+  b.classList.add(ok ? "right" : "wrong");
+  if (worstResult === "还没做") worstResult = ok ? "答对" : "答错";
+  $("worstFeedback").innerHTML = ok
+    ? '<div class="ok">对。没有能逐条检查的标准，任何一份输出都没法判断好坏，后面的评测也就无从做起。Day 18 第一件事，就是把“准确、有用”拆成可以检查的评分规则。</div>'
+    : `<div class="bad">${b.dataset.o === "0" ? "这句也要改，但它影响的是“怎么做”；“准确、有用”没法检查，才让评测无从开始。" : "重试规则要改，但它影响的是成本和体验；没有评分标准，才让评测无从开始。"}</div>`;
+});
+
+/* ---------- 5 第二版 PRD ---------- */
+let IMPL = [{ f: "", st: "已实现", p: "" }, { f: "", st: "原型或演示", p: "" }, { f: "", st: "计划中", p: "" }];
+let ISS = [{ q: "", step: "", close: "", key: false }, { q: "", step: "", close: "", key: false }];
+const IMPL_ST = ["已实现", "原型或演示", "计划中"];
+function renderImpl() {
+  $("implRows").innerHTML = IMPL.map((x, i) => `<div class="bitem" data-i="${i}"><div class="bgrid">
+    <label>功能<input data-f="f" value="${esc(x.f)}" placeholder="例：AI 分析写四部分草稿"></label>
+    <label>状态<select data-f="st">${IMPL_ST.map(s => `<option${s === x.st ? " selected" : ""}>${s}</option>`).join("")}</select></label>
+    <label>依据（文件、链接或截图）<input data-f="p" value="${esc(x.p)}" placeholder="例：app/api/ai/route.ts"></label>
+  </div><div class="row" style="margin-top:6px"><button type="button" class="mini" data-del="${i}"${IMPL.length > 1 ? "" : " disabled"}>删除这一项</button></div></div>`).join("");
+}
+function renderIss() {
+  $("issueRows").innerHTML = ISS.map((x, i) => `<div class="bitem" data-i="${i}"><div class="bgrid">
+    <label>问题<input data-f="q" value="${esc(x.q)}" placeholder="例：“分析结果准确”没法检查"></label>
+    <label>影响哪一步<input data-f="step" value="${esc(x.step)}" placeholder="例：评测、验收"></label>
+    <label>怎么关闭<input data-f="close" value="${esc(x.close)}" placeholder="例：写成 6 条评分规则（Day 18）"></label>
+    <label class="cb w3"><input type="radio" name="keyIssue" data-f="key"${x.key ? " checked" : ""}>这是最影响评测的问题，课后先关闭它</label>
+  </div><div class="row" style="margin-top:6px"><button type="button" class="mini" data-del="${i}"${ISS.length > 1 ? "" : " disabled"}>删除这个问题</button></div></div>`).join("");
+}
+function bindRows(boxId, list, rerender) {
+  const box = $(boxId);
+  const upd = e => {
+    const f = e.target.dataset.f, item = e.target.closest(".bitem"); if (!f || !item) return;
+    const arr = list(), i = +item.dataset.i;
+    if (f === "key") arr.forEach((x, j) => (x.key = j === i));
+    else arr[i][f] = e.target.value;
+    renderPrd();
+  };
+  box.addEventListener("input", upd);
+  box.addEventListener("change", upd);
+  box.addEventListener("click", e => {
+    const b = e.target.closest("[data-del]"); if (!b) return;
+    list().splice(+b.dataset.del, 1); rerender(); renderPrd();
+  });
+}
+bindRows("implRows", () => IMPL, renderImpl);
+bindRows("issueRows", () => ISS, renderIss);
+$("addImpl").onclick = () => { IMPL.push({ f: "", st: "计划中", p: "" }); renderImpl(); renderPrd(); };
+$("addIssue").onclick = () => { ISS.push({ q: "", step: "", close: "", key: false }); renderIss(); renderPrd(); };
+$("insertRules").onclick = () => {
+  const t = $("pMissing"), add = RULES.map((r, i) => `${i + 1}. ${r}`).join("\n");
+  t.value = (t.value.trim() ? t.value.trim() + "\n" : "") + add; renderPrd();
+};
+["pName", "pTrigger", "pWho", "pHuman", "pMissing", "pFail", "pChose", "pNot", "pWhy"].forEach(id => $(id).addEventListener("input", renderPrd));
+const v = id => $(id).value.trim();
+const cell = s => (s || "").replace(/\|/g, "／").replace(/\n/g, " ");
+function prdMd() {
+  const missing = v("pMissing") ? "\n" + v("pMissing").split("\n").map(l => "  " + l).join("\n") : "（未填写）";
+  return [
+    `## 第二版 PRD 修订（Day 17）：${v("pName") || "（项目名称）"}`, "",
+    "### 交互与执行规则",
+    `- 什么时候运行：${v("pTrigger") || "（未填写）"}`,
+    `- 谁决定下一步，什么时候停：${v("pWho") || "（未填写）"}`,
+    `- 必须人工确认的动作：${v("pHuman") || "（未填写）"}`,
+    `- 缺资料时怎么办：${missing}`,
+    `- 失败时用户看到什么、能做什么：${v("pFail") || "（未填写）"}`, "",
+    "### 方案选择",
+    `- 选了：${v("pChose") || "（未填写）"}`, `- 没选：${v("pNot") || "（未填写）"}`, `- 理由：${v("pWhy") || "（未填写）"}`, "",
+    "### 实现状态",
+    mdTable(["功能", "状态", "依据"], IMPL.filter(x => x.f.trim()).map(x => `| ${cell(x.f)} | ${x.st} | ${cell(x.p) || "（未填写）"} |`)), "",
+    "### 待解决问题",
+    mdTable(["问题", "影响哪一步", "怎么关闭", "最影响评测"], ISS.filter(x => x.q.trim()).map(x => `| ${cell(x.q)} | ${cell(x.step)} | ${cell(x.close)} | ${x.key ? "★ 是，课后先关闭" : ""} |`))
+  ].join("\n");
+}
+function prdChecks() {
+  const key = ISS.filter(x => x.key && x.q.trim());
+  const impl = IMPL.filter(x => x.f.trim());
+  return [
+    ["交互与执行规则五项都写了", ["pTrigger", "pWho", "pHuman", "pMissing", "pFail"].every(id => v(id))],
+    ["写清了什么时候停（“谁决定下一步”里有停止条件）", /停|结束|上限|完成|轮/.test(v("pWho"))],
+    ["方案选择写了选了什么、没选什么、为什么", ["pChose", "pNot", "pWhy"].every(id => v(id))],
+    ["实现状态至少 2 项，每项都写了依据", impl.length >= 2 && impl.every(x => x.p.trim())],
+    ["标了一个“最影响评测”的问题，并写了怎么关闭", key.length === 1 && !!key[0].close.trim()]
+  ];
+}
+function renderPrd() {
+  $("prdOut").textContent = prdMd();
+  $("prdChecks").innerHTML = prdChecks().map(([t, ok]) => `<li class="${ok ? "pass" : "fail"}">${t}</li>`).join("");
+}
+renderImpl(); renderIss(); renderPrd();
+$("copyPrd").onclick = e => copy(prdMd(), e.target, $("prdOut"));
+$("dlPrd").onclick = () => {
+  const blob = new Blob([prdMd() + "\n"], { type: "text/markdown;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "第二版PRD修订.md";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+
+/* ---------- 6 自测 ---------- */
+const QUIZ = [
+  { ask: "“预设分支”和“执行中调整”的区别是什么？", opts: ["有没有用模型", "路径是设计时画死的，还是运行时由模型看结果来选", "步骤多还是少"], right: 1, why: "预设分支只能处理设计时想到的情况；执行中调整由程序给出可选动作和上限，模型每一步来选。" },
+  { ask: "资料里确实没有券的资格，而它决定结论，运营可能知道。Agent 最好怎么做？", opts: ["自己猜一个最可能的", "询问运营，问题要具体", "直接停止"], right: 1, why: "对应规则 2。问题越具体，运营越好回答：“这张券对所有买家都适用吗？有效期到哪天？”" },
+  { ask: "PRD 里，模型调用失败最好怎么写？", opts: ["重试直到成功", "最多重试 N 次；仍失败就提示用户、保留已有内容，可以手动重试", "不用写，研发会处理"], right: 1, why: "失败时怎么办是产品规则：次数上限、用户看到什么、已有内容保不保留，都要写清。" },
+  { ask: "第 3 步里，版本 B 比版本 A 选得更准。能得出什么结论？", opts: ["决定规则一定有用", "在这 4 个情况、这一次运行上，加规则后选得更准；要更多样例、多跑几次才能确认", "模型变聪明了"], right: 1, why: "样例少、只跑一次，结论要带上范围。怎样用更多样例来判断，是 Day 18—19 的内容。" }
+];
+renderQuiz(QUIZ);
+
+/* ---------- 7 生成记录 ---------- */
+$("makeRecord").onclick = () => {
+  const picks = SCENES.map((s, i) => `- ${s.id} ${s.title}：${myPick[i] === null ? "没做" : `选了“${ACTIONS[myPick[i]]}”${myPick[i] === s.answer ? "（对）" : `（应为“${ACTIONS[s.answer]}”）`}`}`);
+  const runs = ["A", "B"].filter(k => LAST[k]);
+  const mock = runs.some(k => LAST[k].mock);
+  const who = runs.length ? `${PROV[LAST[runs[0]].provider].name} · 模型 ${LAST[runs[0]].model}` + (runs.some(k => LAST[k].provider !== LAST[runs[0]].provider || LAST[k].model !== LAST[runs[0]].model) ? "（⚠ 两次用的服务商或模型不一样）" : "") : "（还没有运行）";
+  const resRows = SCENES.map((s, i) => `| ${s.id} ${s.title} | ${ACTIONS[s.answer]} | ` + ["A", "B"].map(k => {
+    const p = LAST[k] && LAST[k].subs && LAST[k].subs[i] && LAST[k].subs[i].parsed;
+    return p ? `${p.act || "没读出"}${p.act === ACTIONS[s.answer] ? " ✓" : " ✗"}` : "—";
+  }).join(" | ") + " |");
+  $("record").value = [
+    "# Day 17 自学记录", "",
+    `- 第 1 步：看过 ${[...pathSeen].join("、")}`, "",
+    "## 第 2 步：我来当模型", ...picks, "",
+    `## 第 3 步：真实运行${runs.length ? (mock ? "（模拟数据，不能作为结论）" : "（真实调用）") : ""}`, who, "",
+    mdTable(HIST_HEAD, tableRows("runHist")), "",
+    mdTable(["情况", "应该", "版本 A", "版本 B"], resRows), "",
+    runs.length === 2 && LAST.A.state === "done" && LAST.B.state === "done" ? `- 选对：版本 A ${rightCount(LAST.A)} / 4，版本 B ${rightCount(LAST.B)} / 4` : "- 两个版本还没都跑完", "",
+    "## 第 4 步：评审 PRD", `- 7 句话找问题：答对 ${prdScore}`, `- 最影响评测的问题：${worstResult}`, "",
+    prdMd(), "",
+    `第二版自查：通过 ${prdChecks().filter(c => c[1]).length} / ${prdChecks().length}`, "",
+    "## 我的结论", $("conclusion").value.trim() || "（未填写）", "",
+    `自测完成 ${quizDone()} / ${QUIZ.length} 题。`
+  ].join("\n");
+  $("record").classList.remove("hidden");
+  $("copyRecord").disabled = false;
+};
+$("copyRecord").onclick = e => copy($("record").value, e.target, $("record"));
+</script>
+</body>
+</html>
