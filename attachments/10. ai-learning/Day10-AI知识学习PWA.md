@@ -4,7 +4,7 @@
 
 - **示范入口：**[知 AI · 概念学习手册](https://ai-concept-notebook.jennifer-kuang12.chatgpt.site)（私有入口，需登录并具备访问权限）。
 - **源码与运行说明：**[Day 11 / ai-knowledge-pwa](<../11. ai-interaction/ai-knowledge-pwa/README.md>)。源码归档在 Day 11，教学使用仍安排在 Day 10。
-- **教学大纲：**[Day 10 课程安排](../../index.html#day-10)。
+- **教学大纲：**[Day 10 课程安排](../../schedule.html#day-10)。
 
 课前由老师确认示范入口可用；学员尚无访问权限时，使用老师演示或本地示范版本。示范站与学员自行制作的版本分别标明，不能将示范站直接当作学员独立完成的作品。
 

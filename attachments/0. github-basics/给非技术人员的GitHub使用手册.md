@@ -25,7 +25,7 @@ GitHub 可以做三件事：
 
 本项目主要有两类内容：
 
-- `index.html`：课程首页和教学安排。以后教案变化时，主要改这个文件。
+- `index.html`：课程首页；`schedule.html`：46 天教学安排。以后教案变化时，主要改这两个文件。
 - `attachments/`：配套材料。比如用户调研方法、模板、真实样例。
 
 建议按主题放附件，例如：
@@ -210,7 +210,7 @@ git status
 第七步，把这次要提交的文件加入版本记录。常用写法是：
 
 ```bash
-git add index.html attachments
+git add index.html schedule.html attachments
 ```
 
 如果确定当前所有改动都要提交，也可以用：
@@ -311,6 +311,7 @@ git push
 └── 文件夹名/                        ← 内层 Git 仓库
     ├── .git/
     ├── index.html
+    ├── schedule.html
     └── attachments/
 ```
 
@@ -388,11 +389,11 @@ git switch update-docs
 git pull --ff-only
 ```
 
-修改完成后，提交首页和附件更新（只改首页时，`git add` 后只写 `index.html`）：
+修改完成后，提交课程页面和附件更新（只改某一页时，`git add` 后只写那一页的文件名）：
 
 ```bash
 git status
-git add index.html attachments
+git add index.html schedule.html attachments
 git commit -m "Update teaching plan and attachments"
 ```
 
